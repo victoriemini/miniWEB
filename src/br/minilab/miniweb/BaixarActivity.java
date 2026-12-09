@@ -57,8 +57,8 @@ public class BaixarActivity extends Base {
     private static final String TAG = "miniWEB";
     private static final Pattern ITCH_IFRAME = Pattern.compile(
             "((?:https?:)?//[a-z0-9.-]*itch\\.zone/html/[0-9]+/[^\"'\\s<>]*)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern OG = Pattern.compile(
-            "<meta[^>]+property=[\"']og:(title|image)[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
+    private static final Pattern META = Pattern.compile("<meta\\b[^>]*>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ATRIB = Pattern.compile("([a-zA-Z:-]+)\\s*=\\s*[\"']([^\"']*)[\"']");
     private static final Pattern TITLE = Pattern.compile("<title>([^<]+)</title>", Pattern.CASE_INSENSITIVE);
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -223,11 +223,19 @@ public class BaixarActivity extends Base {
             try {
                 String html = baixarTexto(url);
                 Log.d(TAG, "url: página " + html.length() + " chars, og:image " + html.contains("og:image"));
-                Matcher og = OG.matcher(html);
-                while (og.find()) {
-                    String v = Html.fromHtml(og.group(2)).toString();
-                    if (og.group(1).equalsIgnoreCase("title") && titulo.isEmpty()) titulo = v;
-                    if (og.group(1).equalsIgnoreCase("image") && capaUrl == null) capaUrl = v;
+                // <meta property="og:image" content="..."> (atributos em qualquer ordem)
+                Matcher meta = META.matcher(html);
+                while (meta.find()) {
+                    String prop = null, conteudo = null;
+                    Matcher a = ATRIB.matcher(meta.group());
+                    while (a.find()) {
+                        String k = a.group(1).toLowerCase(Locale.ROOT);
+                        if (k.equals("property") || k.equals("name")) prop = a.group(2).toLowerCase(Locale.ROOT);
+                        else if (k.equals("content")) conteudo = Html.fromHtml(a.group(2)).toString();
+                    }
+                    if (prop == null || conteudo == null) continue;
+                    if (prop.equals("og:title") && titulo.isEmpty()) titulo = conteudo;
+                    if ((prop.equals("og:image") || prop.equals("twitter:image")) && capaUrl == null) capaUrl = conteudo;
                 }
                 if (titulo.isEmpty()) {
                     Matcher t = TITLE.matcher(html);
@@ -359,8 +367,9 @@ public class BaixarActivity extends Base {
         }
         c.setRequestProperty("User-Agent", agente);
         if (cabecalhos == null) c.setRequestProperty("Referer", base);
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(60000);
+        // pedidos do jogo podem ser grandes; os do "completar" são palpites e não podem travar
+        c.setConnectTimeout(cabecalhos == null ? 8000 : 15000);
+        c.setReadTimeout(cabecalhos == null ? 15000 : 60000);
         int cod = c.getResponseCode();
         if (cod >= 400) {
             Log.d(TAG, "url: " + cod + " " + rel);

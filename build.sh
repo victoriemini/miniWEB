@@ -15,6 +15,7 @@ JAR="$SDK/platforms/android-35/android.jar"
 KS="$HOME/.android/debug.keystore"
 
 rm -rf "$SAIDA"; mkdir -p "$SAIDA"/{res,gen,classes,dex}
+SAIDA="$(cd "$SAIDA" && pwd)"   # caminho absoluto (o zip roda dentro de dex/)
 
 if [ ! -f "$KS" ]; then
   mkdir -p "$HOME/.android"
