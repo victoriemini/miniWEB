@@ -2,14 +2,17 @@
 
 # miniWEB
 
-**Player offline de jogos web (HTML5) para Android.** Cada jogo é um arquivo `.web`, um `.zip` com o `index.html`. Ele abre direto do launcher (Cocoon, ES-DE) ou da biblioteca do próprio app, sem servidor, sem internet e sem importar o jogo para dentro do app.
+**Player offline de jogos web (HTML5 e Flash) para Android.** Cada jogo é um arquivo `.web`, um `.zip` com o `index.html`, ou um `.swf` (Flash, que roda no [Ruffle](https://ruffle.rs/) embutido). Ele abre direto do launcher (Cocoon, ES-DE) ou da biblioteca do próprio app, sem servidor, sem internet e sem importar o jogo para dentro do app.
 
-*English: offline HTML5 game player for Android. A game is a `.web` file (a renamed `.zip`). It opens from emulation frontends (Cocoon, ES-DE) or from the built-in library. It includes gamepad support (Gamepad API), saves exported to files, cover art and per-game settings.*
+*English: offline HTML5 and Flash game player for Android. A game is a `.web` file (a renamed `.zip`) or a `.swf` (played with the bundled Ruffle emulator). It opens from emulation frontends (Cocoon, ES-DE) or from the built-in library. It includes gamepad support (Gamepad API), saves exported to files, cover art and per-game settings.*
 
 ## Recursos
 - **Abre pelo launcher**: intent `VIEW` com `content://` ou o caminho do arquivo (`-e path`).
-- **Controle**: os botões e analógicos do aparelho viram um controle na API Gamepad do navegador (mapeamento padrão Xbox). Perfis de teclado servem para jogos que só usam teclado.
-- **Saves em arquivo**: `localStorage` e IndexedDB do jogo são exportados para `<jogo>.sav.json` ao sair, ao pausar e a cada minuto. Eles são restaurados ao abrir, então dá para sincronizar (Syncthing) e reinstalar sem perder o progresso.
+- **Controle**: os botões e analógicos do aparelho viram um controle na API Gamepad do navegador (mapeamento padrão Xbox). Perfis de teclado servem para jogos que só usam teclado (o direcional também vale quando chega como eixo).
+- **Jogos Flash (`.swf`)**: rodam no Ruffle, embutido no APK. Arquivos ao lado do `.swf` (outros `.swf`, `.xml`, sons) são servidos também, para jogos de vários arquivos. Teclas padrão: direcional = setas, B = espaço, X = Z, Y = X, Start = Enter, L1 = Shift, R1 = Ctrl. Um `.web` sem `index.html` e com um `.swf` dentro também abre no Ruffle.
+- **Cursor no analógico**: em jogos de mouse (quase todo jogo Flash), o analógico move um cursor; A (se o perfil não usar o A) ou R2 clica. Ligado sozinho nos jogos Flash; dá para ligar em qualquer jogo nas configurações do jogo.
+- **Identidade do jogo**: save, configurações, capa e "jogado em" ficam guardados por uma chave do conteúdo do jogo (ou pelo `id` do `miniweb.json`), não pelo nome: renomear ou mover o arquivo não perde nada. Dados das versões até a 0.8 (guardados pelo nome) são migrados sozinhos.
+- **Saves em arquivo**: `localStorage` e IndexedDB do jogo (e os SharedObjects do Flash) são exportados para um `.sav.json` ao sair, ao pausar e a cada minuto. Eles são restaurados ao abrir, então dá para sincronizar (Syncthing) e reinstalar sem perder o progresso.
 - **Biblioteca**: pastas de jogos (com subpastas), busca, grade ou lista, ordenação.
 - **Capas**: imagem com o mesmo nome do jogo, imagens de dentro do jogo (é possível escolher qual), ícones padrão dos motores e foto automática da tela.
 - **Adicionar por URL**: a partir da página do jogo (ex.: itch.io), o app acha o jogo, grava os arquivos enquanto você joga um pouco, completa o que faltar e gera o `.web`. Dá também para compartilhar o link do navegador para o miniWEB.
@@ -25,8 +28,10 @@
 Um `.zip` renomeado. O player usa o `index.html` mais raso. Opcionalmente, um `miniweb.json` ao lado dele:
 
 ```json
-{"gamepad": true, "orientacao": "paisagem", "capa": "capa.png", "teclado": {"A": "Space", "DPAD_UP": "ArrowUp"}}
+{"id": "itch:123456", "gamepad": true, "cursor": false, "orientacao": "paisagem", "capa": "capa.png", "teclado": {"A": "Space", "DPAD_UP": "ArrowUp"}}
 ```
+
+`id` (opcional, formato `fonte:id`) fixa a identidade do jogo, mesmo que o conteúdo mude numa atualização.
 
 ## Segurança
 - O jogo roda numa WebView **sem acesso à rede** (`setBlockNetworkLoads`) e sem acesso a arquivos do aparelho. Ele só enxerga o conteúdo do `.web`, servido pelo app numa origem própria por jogo (`https://g<hash>.miniweb.local/`).
@@ -38,6 +43,7 @@ Um `.zip` renomeado. O player usa o `index.html` mais raso. Opcionalmente, um `m
 - Funciona com jogos HTML5 estáticos (GDevelop testado; Construct, Phaser, PICO-8, RPG Maker MV/MZ, Godot 3 etc. devem funcionar).
 - **Godot 4 com threads não funciona**: a WebView do Android não libera `SharedArrayBuffer`. Use o export single-threaded.
 - Jogos que dependem de servidor ou internet não funcionam offline.
+- Flash: o Ruffle roda bem ActionScript 1/2 e boa parte do AS3; alguns jogos AS3 ainda falham. Jogos que buscam arquivos no site original (ex.: `cartoonnetwork.com/...`) ainda não funcionam soltos [planejado: pacotes do Flashpoint].
 
 ## Cocoon
 O arquivo `web.yaml` define a plataforma **Web** (pasta `web`), com o miniWEB como player.
@@ -49,7 +55,7 @@ Sem Gradle: `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. Requisitos (Homebre
 ./build.sh build
 ```
 
-O APK sai em `build/miniWEB.apk`.
+O APK sai em `build/miniWEB.apk`. Na 1ª vez, o build baixa o Ruffle (versão fixa, conferida por SHA-256) para `assets/ruffle/` com `tools/baixar-ruffle.sh`.
 
 **Assinatura**: os APKs oficiais (Releases) são assinados com a chave do projeto, que não está no repositório. Quem compila o código assina com a chave de debug do Android (automático). Um APK de debug não instala por cima do oficial, nem o contrário: desinstale antes e use o backup (Configurações avançadas → Exportar/Importar) para não perder nada.
 
@@ -60,6 +66,6 @@ Certificado oficial (SHA-256): `8e:cf:f9:b7:6e:06:da:74:ac:dc:b5:f4:b6:09:ea:41:
 - `tools/teste/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede, pausa (quadros/s e estado do áudio) e teclas (`adb logcat | grep TESTE`).
 
 ## Licença
-MIT (veja `LICENSE`). Inclui o decodificador Brotli do Google (MIT, `LICENSE-brotli.txt`) e ícones Material Icons do Google (Apache 2.0). O ícone do app (`docs/icone.svg`) faz parte do projeto, sob a mesma licença MIT. Os jogos pertencem aos seus autores: use cópias offline só para uso pessoal.
+MIT (veja `LICENSE`). Inclui o decodificador Brotli do Google (MIT, `LICENSE-brotli.txt`), ícones Material Icons do Google (Apache 2.0) e o [Ruffle](https://github.com/ruffle-rs/ruffle) (MIT ou Apache 2.0; licenças em `assets/ruffle/` no APK). O ícone do app (`docs/icone.svg`) faz parte do projeto, sob a mesma licença MIT. Os jogos pertencem aos seus autores: use cópias offline só para uso pessoal.
 
 Projeto pessoal do miniLAB, feito com a ajuda do Claude Code.

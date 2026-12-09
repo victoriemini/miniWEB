@@ -200,8 +200,10 @@ public class ConfigActivity extends Base {
         add(Ui.linha(this, "Créditos", "Um projeto miniLAB, de Victor Iemini, feito com Claude Code.\n"
                 + "Decodificador Brotli: © Brotli Authors, licença MIT (github.com/google/brotli).\n"
                 + "Ícones das configurações: Material Icons (Google), licença Apache 2.0.\n"
+                + "Jogos Flash: Ruffle (ruffle.rs), © Ruffle LLC e colaboradores, licença MIT ou Apache 2.0.\n"
                 + "Os jogos pertencem aos seus autores.", null, null));
-        add(Ui.linha(this, "Como funciona", "Cada jogo é um arquivo .web (um .zip com o index.html). O jogo roda na WebView do Android, "
+        add(Ui.linha(this, "Como funciona", "Cada jogo é um arquivo .web (um .zip com o index.html) ou um .swf (Flash, que roda no Ruffle). "
+                + "O jogo roda na WebView do Android, "
                 + "sem internet e sem acesso aos seus arquivos.", null, null));
     }
 

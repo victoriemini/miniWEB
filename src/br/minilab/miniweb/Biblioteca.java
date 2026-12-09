@@ -23,23 +23,26 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Acha os .web nas pastas da biblioteca e extrai capas. */
+/** Acha os jogos (.web e .swf) nas pastas da biblioteca e extrai capas. */
 final class Biblioteca {
     private Biblioteca() { }
 
     static final class Jogo {
         final File arquivo;
-        final String nome;      // nome do arquivo sem .web
+        final String nome;      // nome do arquivo sem .web/.swf
+        final String chave;     // identidade (save, config, capa): ver Ident
         final String titulo;    // antes do primeiro " (" ou " ["
         final String etiquetas; // o resto: (BR) [gameJAM] ...
         final boolean avulso;
         final String chaveBusca;
 
-        Jogo(File f, boolean avulso) {
+        boolean flash() { return Ident.ehSwf(arquivo); }
+
+        Jogo(Context c, File f, boolean avulso) {
             arquivo = f;
             this.avulso = avulso;
-            String n = f.getName();
-            nome = n.toLowerCase(Locale.ROOT).endsWith(".web") ? n.substring(0, n.length() - 4) : n;
+            nome = Ident.nomeBase(f.getName());
+            chave = Ident.chave(c, f);
             int k = corte(nome);
             titulo = k > 0 ? nome.substring(0, k).trim() : nome;
             etiquetas = k > 0 ? nome.substring(k).trim() : "";
@@ -64,25 +67,30 @@ final class Biblioteca {
         Set<String> vistos = new HashSet<>();
         if (!Prefs.podeLerArquivos()) return r;
         for (Prefs.Pasta p : Prefs.pastas(c)) {
-            varrerPasta(new File(p.caminho), p.subpastas ? 8 : 0, r, vistos);
+            varrerPasta(c, new File(p.caminho), p.subpastas ? 8 : 0, r, vistos);
         }
         for (String s : Prefs.jogosAvulsos(c)) {
             File f = new File(s);
-            if (f.isFile() && vistos.add(f.getAbsolutePath())) r.add(new Jogo(f, true));
+            if (f.isFile() && vistos.add(f.getAbsolutePath())) r.add(new Jogo(c, f, true));
         }
         return r;
     }
 
-    private static void varrerPasta(File d, int profundidade, List<Jogo> r, Set<String> vistos) {
+    static boolean ehJogo(String nome) {
+        String n = nome.toLowerCase(Locale.ROOT);
+        return n.endsWith(".web") || n.endsWith(".swf");
+    }
+
+    private static void varrerPasta(Context c, File d, int profundidade, List<Jogo> r, Set<String> vistos) {
         File[] fs = d.listFiles();
         if (fs == null) return;
         for (File f : fs) {
             String n = f.getName();
             if (n.startsWith(".")) continue;
             if (f.isDirectory()) {
-                if (profundidade > 0) varrerPasta(f, profundidade - 1, r, vistos);
-            } else if (n.toLowerCase(Locale.ROOT).endsWith(".web") && vistos.add(f.getAbsolutePath())) {
-                r.add(new Jogo(f, false));
+                if (profundidade > 0) varrerPasta(c, f, profundidade - 1, r, vistos);
+            } else if (ehJogo(n) && vistos.add(f.getAbsolutePath())) {
+                r.add(new Jogo(c, f, false));
             }
         }
     }
@@ -92,8 +100,7 @@ final class Biblioteca {
         Collections.sort(l, (x, y) -> {
             switch (o) {
                 case "za": return y.chaveBusca.compareTo(x.chaveBusca);
-                case "recentes": return Long.compare(Prefs.jogadoEm(c, y.arquivo.getPath()),
-                        Prefs.jogadoEm(c, x.arquivo.getPath()));
+                case "recentes": return Long.compare(Prefs.jogadoEm(c, y.chave), Prefs.jogadoEm(c, x.chave));
                 case "novos": return Long.compare(y.arquivo.lastModified(), x.arquivo.lastModified());
                 default: return x.chaveBusca.compareTo(y.chaveBusca);
             }
@@ -112,13 +119,13 @@ final class Biblioteca {
             java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /** Capa escolhida pelo usuário (fica na pasta de dados). */
-    static File capaEscolhida(Context c, String nome) {
-        return new File(Prefs.sub(c, "capas"), Controles.arquivoSeguro(nome) + ".png");
+    static File capaEscolhida(Context c, String chave) {
+        return new File(Prefs.sub(c, "capas"), Ident.arquivo(chave) + ".png");
     }
 
     /** Foto da tela tirada pelo player na 1ª vez que o jogo roda. */
-    static File fotoDaTela(Context c, String nome) {
-        return new File(Prefs.sub(c, "capas"), Controles.arquivoSeguro(nome) + ".tela.png");
+    static File fotoDaTela(Context c, String chave) {
+        return new File(Prefs.sub(c, "capas"), Ident.arquivo(chave) + ".tela.png");
     }
 
     static File imagemAoLado(Jogo j) {
@@ -142,9 +149,9 @@ final class Biblioteca {
      * Ordem: escolhida > imagem ao lado do .web > dentro do .web > foto da tela.
      */
     static Bitmap capa(Context c, Jogo j, int lado) {
-        File escolhida = capaEscolhida(c, j.nome);
+        File escolhida = capaEscolhida(c, j.chave);
         File aoLado = imagemAoLado(j);
-        File foto = fotoDaTela(c, j.nome);
+        File foto = fotoDaTela(c, j.chave);
         long fonte = Math.max(j.arquivo.lastModified(), Math.max(escolhida.lastModified(),
                 Math.max(foto.lastModified(), aoLado != null ? aoLado.lastModified() : 0)));
         File cache = new File(Prefs.pastaCapas(c),
@@ -156,7 +163,7 @@ final class Biblioteca {
         byte[] img = null;
         if (escolhida.isFile()) img = lerArquivo(escolhida);
         if (img == null && aoLado != null) img = lerArquivo(aoLado);
-        if (img == null) img = capaDoZip(j.arquivo);
+        if (img == null && !j.flash()) img = capaDoZip(j.arquivo);
         if (img == null && foto.isFile()) img = lerArquivo(foto);
         if (img == null) return null;
         Bitmap b = reduzir(img, lado);
@@ -170,6 +177,7 @@ final class Biblioteca {
     /** Imagens dentro do .web (para escolher a capa), da maior para a menor. */
     static List<String> imagensDoZip(File f, int minimo, int maximo) {
         final List<String> nomes = new ArrayList<>();
+        if (Ident.ehSwf(f)) return nomes;
         final java.util.Map<String, Integer> area = new java.util.HashMap<>();
         try (ZipFile z = new ZipFile(f)) {
             Enumeration<? extends ZipEntry> en = z.entries();

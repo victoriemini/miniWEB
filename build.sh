@@ -31,9 +31,12 @@ if [ ! -f "$KS" ]; then
     -dname "CN=Android Debug,O=Android,C=US" >/dev/null
 fi
 
+# Ruffle (Flash): baixado numa versão fixa e conferida por SHA-256, fora do git
+[ -f "$AQUI/assets/ruffle/ruffle.js" ] || "$AQUI/tools/baixar-ruffle.sh"
+
 "$BT/aapt2" compile --dir "$AQUI/res" -o "$SAIDA/res/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest "$AQUI/AndroidManifest.xml" \
-  --java "$SAIDA/gen" -o "$SAIDA/base.apk" "$SAIDA/res/res.zip"
+  -A "$AQUI/assets" --java "$SAIDA/gen" -o "$SAIDA/base.apk" "$SAIDA/res/res.zip"
 
 find "$AQUI/src" "$SAIDA/gen" -name '*.java' > "$SAIDA/fontes.txt"
 "$JAVA_HOME/bin/javac" -nowarn -Xlint:-options --release 8 -encoding UTF-8 \

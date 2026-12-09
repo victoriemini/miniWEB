@@ -12,3 +12,4 @@ keystore.properties
 .DS_Store
 ._*
 /build-debug/
+assets/ruffle/

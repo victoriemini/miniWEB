@@ -24,7 +24,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Escolher a capa de um jogo: a foto da tela (tirada pelo player) ou uma das imagens de dentro do .web.
- * A escolhida é gravada em <dados>/capas/<nome>.png.
+ * A escolhida é gravada em <dados>/capas/<chave do jogo>.png.
  */
 public class CapaActivity extends Base {
     private static final String FOTO = "\u0000foto";
@@ -33,7 +33,7 @@ public class CapaActivity extends Base {
     private final ExecutorService fila = Executors.newFixedThreadPool(2);
     private final List<String> itens = new ArrayList<>();
     private File arquivo;
-    private String nome;
+    private String nome, chave;
     private BaseAdapter adaptador;
     private TextView estado;
 
@@ -41,6 +41,7 @@ public class CapaActivity extends Base {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         nome = getIntent().getStringExtra("nome");
+        chave = getIntent().getStringExtra("chave");
         arquivo = new File(getIntent().getStringExtra("path"));
         int p = Ui.dp(this, 16);
 
@@ -80,13 +81,13 @@ public class CapaActivity extends Base {
         setContentView(col);
 
         remover.setOnClickListener(v -> {
-            Biblioteca.capaEscolhida(this, nome).delete();
+            Biblioteca.capaEscolhida(this, chave).delete();
             Biblioteca.esquecerCapa(this, arquivo);
             Toast.makeText(this, "Voltou para a capa automática.", Toast.LENGTH_SHORT).show();
             finish();
         });
         novaFoto.setOnClickListener(v -> {
-            Biblioteca.fotoDaTela(this, nome).delete();
+            Biblioteca.fotoDaTela(this, chave).delete();
             Biblioteca.esquecerCapa(this, arquivo);
             Toast.makeText(this, "Uma foto nova será tirada uns segundos depois de abrir o jogo.", Toast.LENGTH_LONG).show();
             finish();
@@ -94,7 +95,7 @@ public class CapaActivity extends Base {
 
         new Thread(() -> {
             final List<String> l = new ArrayList<>();
-            if (Biblioteca.fotoDaTela(this, nome).isFile()) l.add(FOTO);
+            if (Biblioteca.fotoDaTela(this, chave).isFile()) l.add(FOTO);
             l.addAll(Biblioteca.imagensDoZip(arquivo, 48, 120));
             ui.post(() -> {
                 itens.clear();
@@ -115,7 +116,7 @@ public class CapaActivity extends Base {
     private byte[] bytes(String item) {
         if (FOTO.equals(item)) {
             try {
-                return Biblioteca.ler(new java.io.FileInputStream(Biblioteca.fotoDaTela(this, nome)));
+                return Biblioteca.ler(new java.io.FileInputStream(Biblioteca.fotoDaTela(this, chave)));
             } catch (Exception e) {
                 return null;
             }
@@ -129,7 +130,7 @@ public class CapaActivity extends Base {
             try {
                 Bitmap b = Biblioteca.miniatura(bytes(item), 1024);
                 if (b == null) throw new Exception("imagem inválida");
-                Biblioteca.gravarPng(b, Biblioteca.capaEscolhida(this, nome), 512);
+                Biblioteca.gravarPng(b, Biblioteca.capaEscolhida(this, chave), 512);
                 Biblioteca.esquecerCapa(this, arquivo);
             } catch (Exception e) {
                 erro = e.toString();

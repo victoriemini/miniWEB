@@ -73,8 +73,12 @@ final class Prefs {
     static String pastaSavePersonalizada(Context c) { return sp(c).getString("saveDir", ""); }
     static void setPastaSavePersonalizada(Context c, String p) { sp(c).edit().putString("saveDir", p).apply(); }
 
-    /** Arquivo de save de um jogo. caminhoJogo pode ser null (aberto só por content://). */
-    static File arquivoSave(Context c, String caminhoJogo, String nomeBase) {
+    /**
+     * Arquivo de save de um jogo. caminhoJogo pode ser null (aberto só por content://).
+     * Nas pastas que o usuário vê (ao lado do jogo, personalizada) o arquivo leva o nome do jogo;
+     * na pasta de dados, a chave (sobrevive a renomear o jogo).
+     */
+    static File arquivoSave(Context c, String caminhoJogo, String nomeBase, String chave) {
         String modo = modoSave(c);
         if (SAVE_AO_LADO.equals(modo) && caminhoJogo != null && podeLerArquivos()) {
             File pai = new File(caminhoJogo).getParentFile();
@@ -87,7 +91,7 @@ final class Prefs {
                 if (d.isDirectory() || d.mkdirs()) return new File(d, nomeBase + ".sav.json");
             }
         }
-        return new File(sub(c, "saves"), nomeBase + ".sav.json");
+        return new File(sub(c, "saves"), Ident.arquivo(chave) + ".sav.json");
     }
 
     static String descricaoSave(Context c) {
@@ -155,15 +159,15 @@ final class Prefs {
     static String ordem(Context c) { return sp(c).getString("ordem", "az"); }
     static void setOrdem(Context c, String m) { sp(c).edit().putString("ordem", m).apply(); }
 
-    static long jogadoEm(Context c, String caminho) {
-        try { return new JSONObject(sp(c).getString("jogados", "{}")).optLong(caminho, 0); }
+    static long jogadoEm(Context c, String chave) {
+        try { return new JSONObject(sp(c).getString("jogados", "{}")).optLong(chave, 0); }
         catch (Exception e) { return 0; }
     }
 
-    static void marcarJogado(Context c, String caminho) {
+    static void marcarJogado(Context c, String chave) {
         try {
             JSONObject o = new JSONObject(sp(c).getString("jogados", "{}"));
-            o.put(caminho, System.currentTimeMillis());
+            o.put(chave, System.currentTimeMillis());
             sp(c).edit().putString("jogados", o.toString()).apply();
         } catch (Exception ignorado) { }
     }

@@ -11,7 +11,7 @@ import java.util.List;
 
 /** Configurações de um jogo: perfil de controle, controle virtual e orientação. */
 public class JogoConfigActivity extends Base {
-    private String nomeJogo, caminho;
+    private String nomeJogo, caminho, chave;
     private Controles.ConfigJogo cfg;
     private LinearLayout col;
 
@@ -20,7 +20,8 @@ public class JogoConfigActivity extends Base {
         super.onCreate(b);
         nomeJogo = getIntent().getStringExtra("nome");
         caminho = getIntent().getStringExtra("path");
-        cfg = Controles.lerConfig(this, nomeJogo);
+        chave = getIntent().getStringExtra("chave");
+        cfg = Controles.lerConfig(this, chave);
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(Ui.FUNDO);
         col = new LinearLayout(this);
@@ -42,12 +43,14 @@ public class JogoConfigActivity extends Base {
         col.addView(Ui.linha(this, "Perfil de controle", perfil, null, v -> escolherPerfil()));
         String gp = cfg.gamepad == null ? "Do jogo (padrão: ligado)" : cfg.gamepad ? "Ligado" : "Desligado";
         col.addView(Ui.linha(this, "Controle virtual (API Gamepad)", gp, null, v -> escolherGamepad()));
+        String cur = cfg.cursor == null ? "Automático (ligado em jogos Flash)" : cfg.cursor ? "Ligado" : "Desligado";
+        col.addView(Ui.linha(this, "Cursor no analógico", cur + "\nAnalógico move o cursor; A ou R2 clica", null, v -> escolherCursor()));
         col.addView(Ui.secao(this, "Tela"));
         String or = cfg.orientacao == null ? "Do jogo" : cfg.orientacao.equals("paisagem") ? "Paisagem"
                 : cfg.orientacao.equals("retrato") ? "Retrato" : "Livre";
         col.addView(Ui.linha(this, "Orientação", or, null, v -> escolherOrientacao()));
         col.addView(Ui.secao(this, "Save"));
-        File sv = Prefs.arquivoSave(this, caminho, nomeJogo);
+        File sv = Prefs.arquivoSave(this, caminho, nomeJogo, chave);
         col.addView(Ui.linha(this, "Arquivo de save", sv.getPath() + (sv.exists() ? "" : "\n(ainda não existe)"), null, null));
         col.addView(Ui.linha(this, "Voltar ao padrão", "Apaga as configurações deste jogo", null, v -> {
             cfg = new Controles.ConfigJogo();
@@ -57,7 +60,7 @@ public class JogoConfigActivity extends Base {
 
     private void salvar() {
         try {
-            Controles.gravarConfig(this, nomeJogo, cfg);
+            Controles.gravarConfig(this, chave, cfg);
         } catch (Exception e) {
             Toast.makeText(this, "Erro ao salvar: " + e, Toast.LENGTH_LONG).show();
         }
@@ -80,6 +83,14 @@ public class JogoConfigActivity extends Base {
         String[] op = {"Do jogo (padrão: ligado)", "Ligado", "Desligado"};
         Ui.dialogo(this).setTitle("Controle virtual").setItems(op, (d, w) -> {
             cfg.gamepad = w == 0 ? null : w == 1;
+            salvar();
+        }).show();
+    }
+
+    private void escolherCursor() {
+        String[] op = {"Automático (ligado em jogos Flash)", "Ligado", "Desligado"};
+        Ui.dialogo(this).setTitle("Cursor no analógico").setItems(op, (d, w) -> {
+            cfg.cursor = w == 0 ? null : w == 1;
             salvar();
         }).show();
     }

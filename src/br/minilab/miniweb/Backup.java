@@ -93,7 +93,8 @@ final class Backup {
      * achar que o .sav.json já foi carregado e o jogo abriria vazio, sobrescrevendo o save.
      */
     private static boolean soDesteAparelho(String chave) {
-        return chave.startsWith("savehash:") || chave.startsWith("limpar:");
+        // idcache: caminho → id do conteúdo, refeito sozinho (e os caminhos podem mudar em outro aparelho)
+        return chave.startsWith("savehash:") || chave.startsWith("limpar:") || chave.equals("idcache");
     }
 
     /** Copia a pasta inteira, menos o cache de miniaturas (refeito sozinho). */

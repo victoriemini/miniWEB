@@ -237,8 +237,8 @@ public class MainActivity extends Base {
         adaptador.notifyDataSetChanged();
         if (todos.isEmpty()) {
             vazio.setText(Prefs.pastas(this).isEmpty() && Prefs.jogosAvulsos(this).isEmpty()
-                    ? "Nenhum jogo ainda.\nToque em + para adicionar uma pasta de jogos ou um arquivo .web."
-                    : "Nenhum arquivo .web nas pastas escolhidas.");
+                    ? "Nenhum jogo ainda.\nToque em + para adicionar uma pasta de jogos ou um arquivo .web ou .swf."
+                    : "Nenhum arquivo .web ou .swf nas pastas escolhidas.");
             vazio.setVisibility(View.VISIBLE);
         } else if (visiveis.isEmpty()) {
             vazio.setText("Nada encontrado.");
@@ -249,7 +249,7 @@ public class MainActivity extends Base {
     }
 
     private void jogar(Biblioteca.Jogo j) {
-        Prefs.marcarJogado(this, j.arquivo.getPath());
+        Prefs.marcarJogado(this, j.chave);
         Intent i = new Intent(this, PlayerActivity.class);
         i.putExtra("path", j.arquivo.getPath());
         i.putExtra("daBiblioteca", true);
@@ -348,7 +348,7 @@ public class MainActivity extends Base {
     }
 
     private void adicionar() {
-        String[] op = {"Adicionar pasta de jogos", "Adicionar jogo (.web)", "Adicionar por URL (baixar)"};
+        String[] op = {"Adicionar pasta de jogos", "Adicionar jogo (.web ou .swf)", "Adicionar por URL (baixar)"};
         Ui.dialogo(this).setTitle("Adicionar").setItems(op, (d, w) -> {
             if (w == 0) {
                 escolherPasta(c -> Ui.dialogo(this).setTitle("Procurar nas subpastas?")
@@ -382,11 +382,13 @@ public class MainActivity extends Base {
             else if (e.equals("Configurações do jogo")) {
                 Intent i = new Intent(this, JogoConfigActivity.class);
                 i.putExtra("nome", j.nome);
+                i.putExtra("chave", j.chave);
                 i.putExtra("path", j.arquivo.getPath());
                 startActivity(i);
             } else if (e.equals("Escolher capa")) {
                 Intent i = new Intent(this, CapaActivity.class);
                 i.putExtra("nome", j.nome);
+                i.putExtra("chave", j.chave);
                 i.putExtra("path", j.arquivo.getPath());
                 startActivity(i);
             } else if (e.equals("Apagar save")) apagarSave(j);
@@ -400,12 +402,12 @@ public class MainActivity extends Base {
     }
 
     private void apagarSave(Biblioteca.Jogo j) {
-        final File f = Prefs.arquivoSave(this, j.arquivo.getPath(), j.nome);
+        final File f = Prefs.arquivoSave(this, j.arquivo.getPath(), j.nome, j.chave);
         Ui.dialogo(this).setTitle("Apagar save?")
                 .setMessage("Apaga o arquivo de save e os dados do jogo guardados no app. Não dá para desfazer.\n\n" + f.getPath())
                 .setPositiveButton("Apagar", (d, w) -> {
                     f.delete();
-                    Prefs.sp(this).edit().putBoolean("limpar:" + j.nome, true).apply();
+                    Prefs.sp(this).edit().putBoolean("limpar:" + j.chave, true).apply();
                     Toast.makeText(this, "Save apagado.", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("Cancelar", null).show();

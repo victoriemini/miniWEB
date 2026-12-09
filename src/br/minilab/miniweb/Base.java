@@ -82,8 +82,8 @@ abstract class Base extends Activity {
                     Toast.LENGTH_LONG).show();
             return;
         }
-        if (req == REQ_ARQUIVO && !caminho.toLowerCase().endsWith(".web")) {
-            Toast.makeText(this, "Escolha um arquivo .web", Toast.LENGTH_LONG).show();
+        if (req == REQ_ARQUIVO && !Biblioteca.ehJogo(caminho)) {
+            Toast.makeText(this, "Escolha um arquivo .web ou .swf", Toast.LENGTH_LONG).show();
             return;
         }
         ComCaminho r = retorno;

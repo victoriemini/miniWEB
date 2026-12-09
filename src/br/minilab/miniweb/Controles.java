@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * Perfis de controle (botão do portátil → tecla do jogo) e configurações por jogo.
- * Ficam na pasta de dados: perfis/<nome>.json e jogos/<nome do arquivo>.json.
+ * Ficam na pasta de dados: perfis/<nome>.json e jogos/<chave do jogo>.json (ver Ident).
  */
 final class Controles {
     private Controles() { }
@@ -81,29 +81,32 @@ final class Controles {
         String perfil = null;          // null = segue o padrão do app; "" = só o do jogo; nome = perfil
         String orientacao = null;      // null = do jogo; livre | paisagem | retrato
         Boolean gamepad = null;        // null = do jogo
+        Boolean cursor = null;         // cursor no analógico; null = automático (ligado em jogos Flash)
     }
 
-    static File arquivoConfig(Context c, String nomeBase) {
-        return new File(Prefs.sub(c, "jogos"), arquivoSeguro(nomeBase) + ".json");
+    static File arquivoConfig(Context c, String chave) {
+        return new File(Prefs.sub(c, "jogos"), Ident.arquivo(chave) + ".json");
     }
 
-    static ConfigJogo lerConfig(Context c, String nomeBase) {
+    static ConfigJogo lerConfig(Context c, String chave) {
         ConfigJogo cj = new ConfigJogo();
         try {
-            JSONObject o = new JSONObject(ler(arquivoConfig(c, nomeBase)));
+            JSONObject o = new JSONObject(ler(arquivoConfig(c, chave)));
             if (o.has("perfil")) cj.perfil = o.getString("perfil");
             if (o.has("orientacao")) cj.orientacao = o.getString("orientacao");
             if (o.has("gamepad")) cj.gamepad = o.getBoolean("gamepad");
+            if (o.has("cursor")) cj.cursor = o.getBoolean("cursor");
         } catch (Exception ignorado) { }
         return cj;
     }
 
-    static void gravarConfig(Context c, String nomeBase, ConfigJogo cj) throws Exception {
+    static void gravarConfig(Context c, String chave, ConfigJogo cj) throws Exception {
         JSONObject o = new JSONObject();
         if (cj.perfil != null) o.put("perfil", cj.perfil);
         if (cj.orientacao != null) o.put("orientacao", cj.orientacao);
         if (cj.gamepad != null) o.put("gamepad", cj.gamepad);
-        File f = arquivoConfig(c, nomeBase);
+        if (cj.cursor != null) o.put("cursor", cj.cursor);
+        File f = arquivoConfig(c, chave);
         if (o.length() == 0) f.delete();
         else Prefs.gravarAtomico(f, o.toString(2));
     }
