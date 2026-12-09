@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>miniWEB</title>
+  <rect width="512" height="512" rx="100" fill="#FF6679"/>
+  <g transform="translate(-51.2 -51.2) scale(1.2)">
+    <path fill="#FFF3DF" fill-rule="evenodd" d="M144 148H368A32 32 0 0 1 400 180V332A32 32 0 0 1 368 364H144A32 32 0 0 1 112 332V180A32 32 0 0 1 144 148Z M144 162H368A18 18 0 0 1 386 180V216H126V180A18 18 0 0 1 144 162Z"/>
+    <g fill="#FFF3DF">
+      <circle cx="150" cy="189" r="9"/>
+      <circle cx="184" cy="189" r="9"/>
+      <circle cx="218" cy="189" r="9"/>
+    </g>
+    <path fill="#651D49" d="M165 258H185V280H207V300H185V322H165V300H143V280H165Z"/>
+    <g fill="#651D49">
+      <circle cx="296" cy="305" r="21"/>
+      <circle cx="348" cy="275" r="21"/>
+    </g>
+  </g>
+</svg>

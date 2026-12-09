@@ -107,6 +107,7 @@ public class MainActivity extends Base {
         grade.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grade.setSelector(new android.graphics.drawable.ColorDrawable(0));
         grade.setDrawSelectorOnTop(false);
+        grade.setFocusable(true);
         adaptador = new Adaptador();
         grade.setAdapter(adaptador);
         grade.setOnItemClickListener((pai, v, pos, id) -> jogar(visiveis.get(pos)));
@@ -129,6 +130,7 @@ public class MainActivity extends Base {
         tela.addView(mais, lpm);
 
         setContentView(tela);
+        grade.requestFocus();   // começa nos jogos, não na busca (que abriria o teclado)
         if (!abriuAntes) abertura(tela);
         abriuAntes = true;
 
@@ -167,7 +169,7 @@ public class MainActivity extends Base {
         centro.setOrientation(LinearLayout.VERTICAL);
         centro.setGravity(Gravity.CENTER);
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.ic_miniweb);
+        logo.setImageResource(R.mipmap.miniweb_coral);
         centro.addView(logo, new LinearLayout.LayoutParams(Ui.dp(this, 120), Ui.dp(this, 120)));
         TextView nome = Ui.texto(this, "miniWEB", 28, Ui.TEXTO);
         nome.setTypeface(Typeface.DEFAULT_BOLD);
@@ -209,6 +211,8 @@ public class MainActivity extends Base {
                 if (esta != carga) return;
                 todos = l;
                 filtrar();
+                View f = getCurrentFocus();
+                if (!visiveis.isEmpty() && (f == null || (f == busca && busca.length() == 0))) grade.requestFocus();
             });
         }).start();
     }
@@ -351,9 +355,7 @@ public class MainActivity extends Base {
             Celula c = reuso != null && reuso.getTag() instanceof Celula && ((Celula) reuso.getTag()).lista == lista
                     ? (Celula) reuso.getTag() : new Celula(lista);
             Biblioteca.Jogo j = visiveis.get(pos);
-            c.titulo.setText(j.titulo);
-            c.etiquetas.setText(j.etiquetas);
-            c.etiquetas.setVisibility(j.etiquetas.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!j.titulo.contentEquals(c.titulo.getText())) c.titulo.setText(j.titulo);
             c.mostrarCapa(j);
             return c.raiz;
         }
@@ -363,7 +365,7 @@ public class MainActivity extends Base {
         final boolean lista;
         final LinearLayout raiz;
         final ImageView img;
-        final TextView letra, titulo, etiquetas;
+        final TextView letra, titulo;
         String chave;
 
         Celula(boolean lista) {
@@ -386,14 +388,12 @@ public class MainActivity extends Base {
             quadro.addView(img, new FrameLayout.LayoutParams(-1, -1));
             LinearLayout textos = new LinearLayout(MainActivity.this);
             textos.setOrientation(LinearLayout.VERTICAL);
-            titulo = Ui.texto(MainActivity.this, "", lista ? 16 : 14, Ui.TEXTO);
-            titulo.setMaxLines(2);
-            titulo.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            etiquetas = Ui.texto(MainActivity.this, "", 11, Ui.TEXTO2);
-            etiquetas.setMaxLines(lista ? 1 : 2);
-            etiquetas.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            textos.addView(titulo);
-            textos.addView(etiquetas);
+            // uma linha só; título comprido corre para a esquerda e volta (letreiro)
+            titulo = new Letreiro(MainActivity.this);
+            titulo.setTextSize(lista ? 16 : 14);
+            titulo.setTextColor(Ui.TEXTO);
+            if (!lista) titulo.setGravity(Gravity.CENTER_HORIZONTAL);
+            textos.addView(titulo, new LinearLayout.LayoutParams(-1, -2));
             if (lista) {
                 int t = Ui.dp(MainActivity.this, 64);
                 raiz.addView(quadro, new LinearLayout.LayoutParams(t, t));
@@ -423,6 +423,24 @@ public class MainActivity extends Base {
                 ui.post(() -> { if (k.equals(chave)) img.setImageBitmap(bm); });
             });
         }
+    }
+
+    /** Texto de uma linha que rola sozinho quando não cabe (sem precisar de foco). */
+    private static class Letreiro extends TextView {
+        Letreiro(android.content.Context c) {
+            super(c);
+            setSingleLine(true);
+            setHorizontallyScrolling(true);
+            setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+            setMarqueeRepeatLimit(-1);
+            setHorizontalFadingEdgeEnabled(true);
+            setFocusable(false);
+        }
+
+        // o letreiro do Android só anda em texto focado ou selecionado; este finge estar sempre focado
+        @Override public boolean isFocused() { return true; }
+        @Override protected void onFocusChanged(boolean f, int d, android.graphics.Rect r) { if (f) super.onFocusChanged(f, d, r); }
+        @Override public void onWindowFocusChanged(boolean f) { if (f) super.onWindowFocusChanged(f); }
     }
 
     /** Moldura quadrada (largura = altura) para as capas da grade. */

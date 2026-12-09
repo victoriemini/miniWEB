@@ -11,3 +11,4 @@ keystore.properties
 # sistema
 .DS_Store
 ._*
+/build-debug/

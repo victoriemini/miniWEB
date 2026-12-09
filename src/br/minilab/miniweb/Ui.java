@@ -22,7 +22,7 @@ final class Ui {
     static final int FUNDO = Color.rgb(21, 19, 31);
     static final int SUPERFICIE = Color.rgb(32, 29, 48);
     static final int SUPERFICIE2 = Color.rgb(44, 40, 64);
-    static final int DESTAQUE = Color.rgb(242, 140, 40);
+    static final int DESTAQUE = Color.rgb(255, 102, 121);
     static final int TEXTO = Color.WHITE;
     static final int TEXTO2 = Color.rgb(184, 179, 201);
 
@@ -32,7 +32,7 @@ final class Ui {
         return Math.round(v * c.getResources().getDisplayMetrics().density);
     }
 
-    /** Fundo arredondado com borda laranja quando tem foco (navegação pelo controle). */
+    /** Fundo arredondado com borda de destaque quando tem foco (navegação pelo controle). */
     static Drawable fundoFocavel(Context c, int cor, float raio) {
         GradientDrawable normal = new GradientDrawable();
         normal.setColor(cor);
@@ -43,6 +43,7 @@ final class Ui {
         foco.setStroke(dp(c, 3), DESTAQUE);
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_focused}, foco);
+        s.addState(new int[]{android.R.attr.state_selected}, foco);
         s.addState(new int[]{}, normal);
         return new RippleDrawable(ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), s, null);
     }
@@ -117,6 +118,19 @@ final class Ui {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(c, 6);
         l.setLayoutParams(lp);
+        return l;
+    }
+
+    /** Botão grande de categoria (estilo das configurações de emuladores): ícone, título e descrição. */
+    static LinearLayout categoria(Context c, int icone, String tit, String sub, View.OnClickListener clique) {
+        LinearLayout l = linha(c, tit, sub, null, clique);
+        l.setPadding(dp(c, 12), dp(c, 16), dp(c, 16), dp(c, 16));
+        android.widget.ImageView ic = new android.widget.ImageView(c);
+        ic.setImageResource(icone);
+        ic.setImageTintList(ColorStateList.valueOf(DESTAQUE));
+        ic.setPadding(dp(c, 12), dp(c, 12), dp(c, 12), dp(c, 12));
+        l.addView(ic, 0, new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48)));
+        ((TextView) ((LinearLayout) l.getChildAt(1)).getChildAt(0)).setTypeface(Typeface.DEFAULT_BOLD);
         return l;
     }
 

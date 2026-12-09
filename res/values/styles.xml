@@ -2,11 +2,13 @@
 <resources>
     <!-- Tema escuro das telas do app (o player usa tela cheia própria). -->
     <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">#F28C28</item>
+        <item name="android:colorAccent">#FF6679</item>
         <item name="android:colorPrimary">#15131F</item>
         <item name="android:colorPrimaryDark">#15131F</item>
         <item name="android:windowBackground">#15131F</item>
         <item name="android:statusBarColor">#15131F</item>
         <item name="android:navigationBarColor">#15131F</item>
+        <!-- sem o véu cinza padrão de foco: as peças do app desenham a própria borda -->
+        <item name="android:defaultFocusHighlightEnabled">false</item>
     </style>
 </resources>

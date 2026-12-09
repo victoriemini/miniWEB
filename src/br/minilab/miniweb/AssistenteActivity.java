@@ -38,6 +38,7 @@ public class AssistenteActivity extends Base {
         raiz.addView(indicador);
 
         ScrollView rolagem = new ScrollView(this);
+        rolagem.setFocusable(false);
         corpo = new LinearLayout(this);
         corpo.setOrientation(LinearLayout.VERTICAL);
         corpo.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
@@ -84,6 +85,7 @@ public class AssistenteActivity extends Base {
 
     private void mostrar() {
         corpo.removeAllViews();
+        principal = null;
         indicador.setText("Passo " + (passo + 1) + " de " + PASSOS);
         voltar.setVisibility(passo == 0 ? View.INVISIBLE : View.VISIBLE);
         proximo.setText(passo == PASSOS - 1 ? "Começar" : "Próximo");
@@ -97,6 +99,10 @@ public class AssistenteActivity extends Base {
         }
         proximo.requestFocus();
     }
+
+    private View principal;
+
+    @Override View focoPadrao() { return principal != null ? principal : proximo; }
 
     private void add(View v) { corpo.addView(v); }
 
@@ -116,7 +122,7 @@ public class AssistenteActivity extends Base {
     private void permissao() {
         add(Ui.titulo(this, "Acesso aos arquivos"));
         add(paragrafo("Para listar os jogos das suas pastas, guardar saves onde você quiser e abrir jogos pelo Cocoon/ES-DE, o miniWEB precisa de \"acesso a todos os arquivos\"."));
-        add(paragrafo("Os jogos continuam isolados: eles não leem seus arquivos e o app não tem acesso à internet."));
+        add(paragrafo("Os jogos continuam isolados: eles não leem seus arquivos nem acessam a internet."));
         boolean ok = Prefs.podeLerArquivos();
         TextView st = Ui.texto(this, ok ? "✓ Acesso permitido" : "✗ Acesso ainda não permitido", 16,
                 ok ? Ui.DESTAQUE : Ui.TEXTO);
@@ -126,6 +132,28 @@ public class AssistenteActivity extends Base {
             Button b = Ui.botao(this, "Permitir acesso", true);
             b.setOnClickListener(v -> pedirAcessoArquivos());
             add(b);
+        } else if (Backup.existe()) {
+            // reinstalação (ex.: troca da chave de assinatura): volta tudo como estava e pula o resto
+            add(paragrafo("Achei um backup do miniWEB em " + Backup.pasta().getPath()
+                    + ". Restaurar traz de volta as pastas de jogos, perfis, ajustes por jogo, capas escolhidas e saves da pasta de dados."));
+            Button r = Ui.botao(this, "Restaurar backup e terminar", true);
+            r.setOnClickListener(v -> new Thread(() -> {
+                String erro = null;
+                try {
+                    Backup.importar(this);
+                } catch (Exception e) {
+                    erro = e.getMessage();
+                }
+                final String er = erro;
+                runOnUiThread(() -> {
+                    if (er == null) concluir();
+                    else Ui.dialogo(this).setTitle("Backup").setMessage("Não consegui restaurar: " + er)
+                            .setPositiveButton("OK", null).show();
+                });
+            }).start());
+            add(r);
+            principal = r;
+            r.post(r::requestFocus);
         }
     }
 

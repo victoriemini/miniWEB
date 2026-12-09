@@ -21,6 +21,24 @@ abstract class Base extends Activity {
         getWindow().setNavigationBarColor(Ui.FUNDO);
     }
 
+    /** Para onde vai o foco quando o controle é usado e nada está focado (ex.: o botão principal da tela). */
+    android.view.View focoPadrao() { return null; }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        android.view.View atual = getCurrentFocus();
+        // sem foco, ou foco num contêiner (ex.: ScrollView), que não faz nada com o A
+        if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
+                && (atual == null || (!atual.isClickable() && !(atual instanceof android.widget.AbsListView)))
+                && (k == android.view.KeyEvent.KEYCODE_BUTTON_A || k == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                || k == android.view.KeyEvent.KEYCODE_ENTER)) {
+            android.view.View alvo = focoPadrao();
+            if (alvo == null || !alvo.isShown() || !alvo.requestFocus()) getWindow().getDecorView().requestFocus();
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
     void escolherPasta(ComCaminho r) {
         retorno = r;
         try {
