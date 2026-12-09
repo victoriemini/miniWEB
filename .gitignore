@@ -1,15 +1,16 @@
-# saída do build.sh
+# build.sh output
 /build/
 *.apk
 *.ap_
 *.dex
-# chaves de assinatura: NUNCA no repositório
+# signing keys: NEVER in the repository
 *.jks
 *.keystore
 *.p12
 keystore.properties
-# sistema
+# system
 .DS_Store
 ._*
 /build-debug/
 assets/ruffle/
+__pycache__/

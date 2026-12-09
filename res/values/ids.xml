@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- etiqueta: jogo de um cartão do Descobrir -->
-    <item name="miniweb_jogo" type="id" />
+    <!-- tag: game of a Discover card -->
+    <item name="miniweb_game" type="id" />
 </resources>

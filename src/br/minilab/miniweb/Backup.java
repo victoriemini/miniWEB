@@ -20,26 +20,26 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Backup das configurações (SharedPreferences) e da pasta de dados (capas escolhidas, fotos da tela, saves)
- * em /sdcard/miniWEB-backup. Serve para reinstalar o app (ex.: troca da chave de assinatura) sem perder nada.
+ * Backup of the settings (SharedPreferences) and of the data folder (chosen covers, screenshots, saves)
+ * to /sdcard/miniWEB-backup. Lets the app be reinstalled (e.g. after a signing key change) without losing anything.
  */
 final class Backup {
     private Backup() { }
 
-    static File pasta() {
+    static File folder() {
         return new File(Environment.getExternalStorageDirectory(), "miniWEB-backup");
     }
 
-    static boolean existe() {
-        return new File(pasta(), "config.json").isFile();
+    static boolean alreadyExists() {
+        return new File(folder(), "config.json").isFile();
     }
 
-    static File exportar(Context c) throws Exception {
-        File destino = pasta();
-        if (!destino.isDirectory() && !destino.mkdirs()) throw new IOException("sem permissão para criar " + destino);
+    static File exportData(Context c) throws Exception {
+        File dest = folder();
+        if (!dest.isDirectory() && !dest.mkdirs()) throw new IOException("no permission to create " + dest);
         JSONObject j = new JSONObject();
         for (Map.Entry<String, ?> e : Prefs.sp(c).getAll().entrySet()) {
-            if (soDesteAparelho(e.getKey())) continue;
+            if (deviceOnly(e.getKey())) continue;
             Object v = e.getValue();
             JSONObject item = new JSONObject();
             if (v instanceof Boolean) item.put("t", "b");
@@ -53,20 +53,20 @@ final class Backup {
             item.put("v", v instanceof Float ? ((Float) v).doubleValue() : v);
             j.put(e.getKey(), item);
         }
-        Prefs.gravarAtomico(new File(destino, "config.json"), j.toString(1));
-        copiar(Prefs.pastaDados(c), new File(destino, "dados"));
-        return destino;
+        Prefs.writeAtomic(new File(dest, "config.json"), j.toString(1));
+        copy(Prefs.dataDir(c), new File(dest, "dados"));
+        return dest;
     }
 
-    static void importar(Context c) throws Exception {
-        File origem = pasta();
-        JSONObject j = new JSONObject(new String(Biblioteca.ler(new FileInputStream(new File(origem, "config.json"))),
+    static void importData(Context c) throws Exception {
+        File origin = folder();
+        JSONObject j = new JSONObject(new String(Library.readBytes(new FileInputStream(new File(origin, "config.json"))),
                 StandardCharsets.UTF_8));
         SharedPreferences.Editor ed = Prefs.sp(c).edit().clear();
         Iterator<String> it = j.keys();
         while (it.hasNext()) {
             String k = it.next();
-            if (soDesteAparelho(k)) continue;
+            if (deviceOnly(k)) continue;
             JSONObject item = j.getJSONObject(k);
             switch (item.getString("t")) {
                 case "b": ed.putBoolean(k, item.getBoolean("v")); break;
@@ -83,28 +83,28 @@ final class Backup {
                 default: ed.putString(k, item.getString("v"));
             }
         }
-        if (!ed.commit()) throw new IOException("não consegui gravar as configurações");
-        // a pasta de dados pode ter mudado com as configurações restauradas
-        copiar(new File(origem, "dados"), Prefs.pastaDados(c));
+        if (!ed.commit()) throw new IOException("could not write the settings");
+        // the data folder may have changed with the restored settings
+        copy(new File(origin, "dados"), Prefs.dataDir(c));
     }
 
     /**
-     * Marcas que descrevem o armazenamento interno da WebView (que some ao reinstalar). Restaurá-las faria o app
-     * achar que o .sav.json já foi carregado e o jogo abriria vazio, sobrescrevendo o save.
+     * Markers that describe the WebView internal storage (which is gone after a reinstall). Restoring them would make
+     * the app think the .sav.json was already loaded, and the game would start empty, overwriting the save.
      */
-    private static boolean soDesteAparelho(String chave) {
-        // idcache: caminho → id do conteúdo, refeito sozinho (e os caminhos podem mudar em outro aparelho)
-        return chave.startsWith("savehash:") || chave.startsWith("limpar:") || chave.equals("idcache");
+    private static boolean deviceOnly(String gameKey) {
+        // idcache: path → content id, rebuilt automatically (and paths may differ on another device)
+        return gameKey.startsWith("savehash:") || gameKey.startsWith("limpar:") || gameKey.equals("idcache");
     }
 
-    /** Copia a pasta inteira, menos o cache de miniaturas (refeito sozinho). */
-    private static void copiar(File de, File para) throws IOException {
+    /** Copies the whole folder, except the thumbnail cache (rebuilt automatically). */
+    private static void copy(File de, File para) throws IOException {
         File[] fs = de.listFiles();
         if (fs == null) return;
-        if (!para.isDirectory() && !para.mkdirs()) throw new IOException("sem permissão para criar " + para);
+        if (!para.isDirectory() && !para.mkdirs()) throw new IOException("no permission to create " + para);
         for (File f : fs) {
             if (f.isDirectory()) {
-                copiar(f, new File(para, f.getName()));
+                copy(f, new File(para, f.getName()));
             } else if (!f.getName().matches("[0-9a-f]+_.*") && !f.getName().endsWith(".tmp")) {
                 try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(new File(para, f.getName()))) {
                     byte[] buf = new byte[64 * 1024];

@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>test</title></head>
+<body style="background:#123;color:#fff;font:40px sans-serif"><div id="o">...</div>
+<script src="a.js.gz"></script><script src="b.js"></script>
+<script>
+var out=[];function log(s){out.push(s);console.log('TEST '+s);document.getElementById('o').innerHTML=out.join('<br>');}
+log('coi='+self.crossOriginIsolated+' sab='+(typeof SharedArrayBuffer));
+var n=+(localStorage.getItem('n')||0);log('ls n before='+n);localStorage.setItem('n',n+1);
+var r=indexedDB.open('game',2);
+r.onupgradeneeded=function(){var db=r.result;db.createObjectStore('files');var p=db.createObjectStore('people',{keyPath:'id',autoIncrement:true});p.createIndex('name','name');};
+r.onsuccess=function(){var db=r.result;var tx=db.transaction(['files','people'],'readwrite');var a=tx.objectStore('files');
+ var g=a.get('/save/slot1');g.onsuccess=function(){var v=g.result;
+  log('idb before='+(v?('bytes='+v.contents.length+' b0='+v.contents[0]+' type='+v.contents.constructor.name+' date='+(v.timestamp instanceof Date)+' __mw='+v.obj.__mw):'none'));
+  var c=new Uint8Array(3000);for(var i=0;i<c.length;i++)c[i]=(i+n)%256;
+  a.put({timestamp:new Date(),mode:33206,contents:c,obj:{__mw:'x'}},'/save/slot1');
+  var cnt=tx.objectStore('people').count();cnt.onsuccess=function(){log('people before='+cnt.result);tx.objectStore('people').add({name:'p'+n});};};
+ tx.oncomplete=function(){log('written n='+(n+1));};};
+fetch("https://example.com/").then(function(r){log("external network: OPEN "+r.status)}).catch(function(e){log("external network: blocked")});document.addEventListener("keydown",function(e){log("key "+e.key)});var fr=0,ac=new AudioContext(),osc=ac.createOscillator(),gn=ac.createGain();gn.gain.value=0.0001;osc.connect(gn);gn.connect(ac.destination);osc.start();(function q(){fr++;requestAnimationFrame(q);})();setInterval(function(){log("fps="+fr+" audio="+ac.state);fr=0;},1000);</script></body></html>

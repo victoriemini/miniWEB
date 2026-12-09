@@ -17,11 +17,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Preferências do app e as pastas que dependem delas. */
+/** App preferences and the folders that depend on them. */
 final class Prefs {
-    static final String SAVE_DADOS = "dados";
-    static final String SAVE_AO_LADO = "ao_lado";
-    static final String SAVE_PERSONALIZADA = "personalizada";
+    static final String SAVE_DATA_FOLDER = "dados";
+    static final String SAVE_NEXT_TO_GAME = "ao_lado";
+    static final String SAVE_CUSTOM = "personalizada";
 
     private Prefs() { }
 
@@ -29,23 +29,39 @@ final class Prefs {
         return c.getSharedPreferences("miniweb", Context.MODE_PRIVATE);
     }
 
-    static boolean assistenteFeito(Context c) { return sp(c).getBoolean("assistente", false); }
-    static void setAssistenteFeito(Context c, boolean v) { sp(c).edit().putBoolean("assistente", v).apply(); }
+    /** UI language: "" follows the device (English if it is neither English nor Portuguese), "en" or "pt". */
+    static String language(Context c) { return sp(c).getString("language", ""); }
 
-    static boolean podeLerArquivos() {
+    static void setLanguage(Context c, String code) { sp(c).edit().putString("language", code).commit(); }
+
+    /** Wraps a base context with the language chosen in Settings, if any. */
+    static Context withLanguage(Context base) {
+        String code = language(base);
+        if (code.isEmpty()) return base;
+        java.util.Locale l = new java.util.Locale(code);
+        java.util.Locale.setDefault(l);
+        android.content.res.Configuration cfg = new android.content.res.Configuration(base.getResources().getConfiguration());
+        cfg.setLocale(l);
+        return base.createConfigurationContext(cfg);
+    }
+
+    static boolean setupDone(Context c) { return sp(c).getBoolean("assistente", false); }
+    static void setSetupDone(Context c, boolean v) { sp(c).edit().putBoolean("assistente", v).apply(); }
+
+    static boolean canReadFiles() {
         return Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager();
     }
 
-    // ---------------------------------------------------------------- pasta de dados
+    // ---------------------------------------------------------------- data folder
 
-    /** "" = padrão (Android/data/br.minilab.miniweb/files). */
-    static String pastaDadosEscolhida(Context c) { return sp(c).getString("dados", ""); }
-    static void setPastaDados(Context c, String p) { sp(c).edit().putString("dados", p == null ? "" : p).apply(); }
+    /** "" = default (Android/data/br.minilab.miniweb/files). */
+    static String chosenDataDir(Context c) { return sp(c).getString("dados", ""); }
+    static void setDataDir(Context c, String p) { sp(c).edit().putString("dados", p == null ? "" : p).apply(); }
 
-    static File pastaDados(Context c) {
-        String p = pastaDadosEscolhida(c);
+    static File dataDir(Context c) {
+        String p = chosenDataDir(c);
         File f = null;
-        if (!p.isEmpty() && podeLerArquivos()) {
+        if (!p.isEmpty() && canReadFiles()) {
             f = new File(p);
             if (!f.isDirectory() && !f.mkdirs()) f = null;
         }
@@ -54,13 +70,13 @@ final class Prefs {
         return f;
     }
 
-    static File sub(Context c, String nome) {
-        File f = new File(pastaDados(c), nome);
+    static File subDir(Context c, String name) {
+        File f = new File(dataDir(c), name);
         f.mkdirs();
         return f;
     }
 
-    static File pastaCapas(Context c) {
+    static File coversDir(Context c) {
         File f = new File(c.getCacheDir(), "capas");
         f.mkdirs();
         return f;
@@ -68,178 +84,178 @@ final class Prefs {
 
     // ---------------------------------------------------------------- saves
 
-    static String modoSave(Context c) { return sp(c).getString("saveModo", SAVE_DADOS); }
-    static void setModoSave(Context c, String m) { sp(c).edit().putString("saveModo", m).apply(); }
-    static String pastaSavePersonalizada(Context c) { return sp(c).getString("saveDir", ""); }
-    static void setPastaSavePersonalizada(Context c, String p) { sp(c).edit().putString("saveDir", p).apply(); }
+    static String saveMode(Context c) { return sp(c).getString("saveModo", SAVE_DATA_FOLDER); }
+    static void setSaveMode(Context c, String m) { sp(c).edit().putString("saveModo", m).apply(); }
+    static String customSaveDir(Context c) { return sp(c).getString("saveDir", ""); }
+    static void setCustomSaveDir(Context c, String p) { sp(c).edit().putString("saveDir", p).apply(); }
 
     /**
-     * Arquivo de save de um jogo. caminhoJogo pode ser null (aberto só por content://).
-     * Nas pastas que o usuário vê (ao lado do jogo, personalizada) o arquivo leva o nome do jogo;
-     * na pasta de dados, a chave (sobrevive a renomear o jogo).
+     * Save file of a game. gamePath may be null (opened only as content://).
+     * In folders the user sees (next to the game, custom) the file uses the game name;
+     * in the data folder, the key (survives renaming the game).
      */
-    static File arquivoSave(Context c, String caminhoJogo, String nomeBase, String chave) {
-        String modo = modoSave(c);
-        if (SAVE_AO_LADO.equals(modo) && caminhoJogo != null && podeLerArquivos()) {
-            File pai = new File(caminhoJogo).getParentFile();
-            if (pai != null) return new File(pai, nomeBase + ".sav.json");
+    static File saveFile(Context c, String gamePath, String baseName, String gameKey) {
+        String mode = saveMode(c);
+        if (SAVE_NEXT_TO_GAME.equals(mode) && gamePath != null && canReadFiles()) {
+            File parent = new File(gamePath).getParentFile();
+            if (parent != null) return new File(parent, baseName + ".sav.json");
         }
-        if (SAVE_PERSONALIZADA.equals(modo) && podeLerArquivos()) {
-            String p = pastaSavePersonalizada(c);
+        if (SAVE_CUSTOM.equals(mode) && canReadFiles()) {
+            String p = customSaveDir(c);
             if (!p.isEmpty()) {
                 File d = new File(p);
-                if (d.isDirectory() || d.mkdirs()) return new File(d, nomeBase + ".sav.json");
+                if (d.isDirectory() || d.mkdirs()) return new File(d, baseName + ".sav.json");
             }
         }
-        return new File(sub(c, "saves"), Ident.arquivo(chave) + ".sav.json");
+        return new File(subDir(c, "saves"), GameId.fileFor(gameKey) + ".sav.json");
     }
 
-    static String descricaoSave(Context c) {
-        String m = modoSave(c);
-        if (SAVE_AO_LADO.equals(m)) return "Ao lado do jogo";
-        if (SAVE_PERSONALIZADA.equals(m)) {
-            String p = pastaSavePersonalizada(c);
-            return "Personalizada: " + (p.isEmpty() ? "(escolha a pasta)" : p);
+    static String saveDescription(Context c) {
+        String m = saveMode(c);
+        if (SAVE_NEXT_TO_GAME.equals(m)) return c.getString(R.string.save_next_to_game);
+        if (SAVE_CUSTOM.equals(m)) {
+            String p = customSaveDir(c);
+            return c.getString(R.string.save_custom, p.isEmpty() ? c.getString(R.string.save_pick_folder) : p);
         }
-        return "Na pasta de dados: " + new File(pastaDados(c), "saves").getPath();
+        return c.getString(R.string.save_in_data_folder, new File(dataDir(c), "saves").getPath());
     }
 
-    // ---------------------------------------------------------------- biblioteca
+    // ---------------------------------------------------------------- library
 
-    static final class Pasta {
-        final String caminho;
-        final boolean subpastas;
-        Pasta(String caminho, boolean subpastas) { this.caminho = caminho; this.subpastas = subpastas; }
+    static final class Folder {
+        final String path;
+        final boolean recursive;
+        Folder(String path, boolean recursive) { this.path = path; this.recursive = recursive; }
     }
 
-    static List<Pasta> pastas(Context c) {
-        List<Pasta> r = new ArrayList<>();
+    static List<Folder> folders(Context c) {
+        List<Folder> r = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(sp(c).getString("pastas", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                r.add(new Pasta(o.getString("caminho"), o.optBoolean("subpastas", true)));
+                r.add(new Folder(o.getString("caminho"), o.optBoolean("subpastas", true)));
             }
-        } catch (Exception ignorado) { }
+        } catch (Exception ignored) { }
         return r;
     }
 
-    static void setPastas(Context c, List<Pasta> l) {
+    static void setFolders(Context c, List<Folder> l) {
         JSONArray a = new JSONArray();
         try {
-            for (Pasta p : l) a.put(new JSONObject().put("caminho", p.caminho).put("subpastas", p.subpastas));
-        } catch (Exception ignorado) { }
+            for (Folder p : l) a.put(new JSONObject().put("caminho", p.path).put("subpastas", p.recursive));
+        } catch (Exception ignored) { }
         sp(c).edit().putString("pastas", a.toString()).apply();
     }
 
-    static void adicionarPasta(Context c, String caminho, boolean subpastas) {
-        List<Pasta> l = pastas(c);
+    static void addFolder(Context c, String path, boolean recursive) {
+        List<Folder> l = folders(c);
         for (int i = 0; i < l.size(); i++) {
-            if (l.get(i).caminho.equals(caminho)) { l.remove(i); break; }
+            if (l.get(i).path.equals(path)) { l.remove(i); break; }
         }
-        l.add(new Pasta(caminho, subpastas));
-        setPastas(c, l);
+        l.add(new Folder(path, recursive));
+        setFolders(c, l);
     }
 
-    static List<String> jogosAvulsos(Context c) {
+    static List<String> looseGames(Context c) {
         List<String> r = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(sp(c).getString("jogos", "[]"));
             for (int i = 0; i < a.length(); i++) r.add(a.getString(i));
-        } catch (Exception ignorado) { }
+        } catch (Exception ignored) { }
         return r;
     }
 
-    static void setJogosAvulsos(Context c, List<String> l) {
+    static void setLooseGames(Context c, List<String> l) {
         sp(c).edit().putString("jogos", new JSONArray(l).toString()).apply();
     }
 
-    static String modoGrade(Context c) { return sp(c).getString("grade", "grande"); }
-    static void setModoGrade(Context c, String m) { sp(c).edit().putString("grade", m).apply(); }
-    static String ordem(Context c) { return sp(c).getString("ordem", "az"); }
-    static void setOrdem(Context c, String m) { sp(c).edit().putString("ordem", m).apply(); }
+    static String gridMode(Context c) { return sp(c).getString("grade", "grande"); }
+    static void setGridMode(Context c, String m) { sp(c).edit().putString("grade", m).apply(); }
+    static String sortOrder(Context c) { return sp(c).getString("ordem", "az"); }
+    static void setSortOrder(Context c, String m) { sp(c).edit().putString("ordem", m).apply(); }
 
-    static long jogadoEm(Context c, String chave) {
-        try { return new JSONObject(sp(c).getString("jogados", "{}")).optLong(chave, 0); }
+    static long lastPlayed(Context c, String gameKey) {
+        try { return new JSONObject(sp(c).getString("jogados", "{}")).optLong(gameKey, 0); }
         catch (Exception e) { return 0; }
     }
 
-    // ---------------------------------------------------------------- favoritos e tempo de jogo (por chave)
+    // ---------------------------------------------------------------- favorites and play time (per key)
 
-    static boolean favorito(Context c, String chave) {
-        try { return new JSONObject(sp(c).getString("favoritos", "{}")).has(chave); }
+    static boolean isFavorite(Context c, String gameKey) {
+        try { return new JSONObject(sp(c).getString("favoritos", "{}")).has(gameKey); }
         catch (Exception e) { return false; }
     }
 
-    static void setFavorito(Context c, String chave, boolean sim) {
+    static void setFavorite(Context c, String gameKey, boolean yes) {
         try {
             JSONObject o = new JSONObject(sp(c).getString("favoritos", "{}"));
-            if (sim) o.put(chave, System.currentTimeMillis()); else o.remove(chave);
+            if (yes) o.put(gameKey, System.currentTimeMillis()); else o.remove(gameKey);
             sp(c).edit().putString("favoritos", o.toString()).apply();
-        } catch (Exception ignorado) { }
+        } catch (Exception ignored) { }
     }
 
-    /** Tempo de jogo acumulado, em milissegundos. */
-    static long tempoJogado(Context c, String chave) {
-        try { return new JSONObject(sp(c).getString("tempos", "{}")).optLong(chave, 0); }
+    /** Accumulated play time, in milliseconds. */
+    static long playTime(Context c, String gameKey) {
+        try { return new JSONObject(sp(c).getString("tempos", "{}")).optLong(gameKey, 0); }
         catch (Exception e) { return 0; }
     }
 
-    static synchronized void somarTempo(Context c, String chave, long ms) {
-        if (chave == null || ms <= 0) return;
+    static synchronized void addPlayTime(Context c, String gameKey, long ms) {
+        if (gameKey == null || ms <= 0) return;
         try {
             JSONObject o = new JSONObject(sp(c).getString("tempos", "{}"));
-            o.put(chave, o.optLong(chave, 0) + ms);
+            o.put(gameKey, o.optLong(gameKey, 0) + ms);
             sp(c).edit().putString("tempos", o.toString()).apply();
-        } catch (Exception ignorado) { }
+        } catch (Exception ignored) { }
     }
 
-    static void marcarJogado(Context c, String chave) {
+    static void markPlayed(Context c, String gameKey) {
         try {
             JSONObject o = new JSONObject(sp(c).getString("jogados", "{}"));
-            o.put(chave, System.currentTimeMillis());
+            o.put(gameKey, System.currentTimeMillis());
             sp(c).edit().putString("jogados", o.toString()).apply();
-        } catch (Exception ignorado) { }
+        } catch (Exception ignored) { }
     }
 
-    // ---------------------------------------------------------------- caminhos vindos do seletor do Android
+    // ---------------------------------------------------------------- paths from the Android picker
 
-    static String caminhoDaArvore(Uri u) {
-        try { return caminhoDoId(DocumentsContract.getTreeDocumentId(u)); }
+    static String pathFromTree(Uri u) {
+        try { return pathFromId(DocumentsContract.getTreeDocumentId(u)); }
         catch (Exception e) { return null; }
     }
 
-    static String caminhoDoDocumento(Uri u) {
-        try { return caminhoDoId(DocumentsContract.getDocumentId(u)); }
+    static String pathFromDocument(Uri u) {
+        try { return pathFromId(DocumentsContract.getDocumentId(u)); }
         catch (Exception e) { return null; }
     }
 
-    private static String caminhoDoId(String id) {
+    private static String pathFromId(String id) {
         if (id == null) return null;
         if (id.startsWith("raw:")) return id.substring(4);
         int k = id.indexOf(':');
         if (k < 0) return null;
-        String vol = id.substring(0, k), resto = id.substring(k + 1);
+        String vol = id.substring(0, k), rest = id.substring(k + 1);
         String base;
         if ("primary".equalsIgnoreCase(vol)) base = Environment.getExternalStorageDirectory().getPath();
         else if (vol.matches("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}")) base = "/storage/" + vol;
-        else return null;   // Downloads, Drive etc.: sem caminho de arquivo
-        return resto.isEmpty() ? base : base + "/" + resto;
+        else return null;   // Downloads, Drive etc.: no file path
+        return rest.isEmpty() ? base : base + "/" + rest;
     }
 
-    // ---------------------------------------------------------------- utilidades
+    // ---------------------------------------------------------------- utilities
 
-    static void gravarAtomico(File f, String conteudo) throws IOException {
-        File pai = f.getParentFile();
-        if (pai != null) pai.mkdirs();
-        File tmp = new File(pai, f.getName() + ".tmp");
+    static void writeAtomic(File f, String contentFrame) throws IOException {
+        File parent = f.getParentFile();
+        if (parent != null) parent.mkdirs();
+        File tmp = new File(parent, f.getName() + ".tmp");
         try (FileOutputStream o = new FileOutputStream(tmp)) {
-            o.write(conteudo.getBytes(StandardCharsets.UTF_8));
+            o.write(contentFrame.getBytes(StandardCharsets.UTF_8));
             o.getFD().sync();
         }
         if (!tmp.renameTo(f)) {
             f.delete();
-            if (!tmp.renameTo(f)) throw new IOException("não consegui gravar " + f);
+            if (!tmp.renameTo(f)) throw new IOException("could not write " + f);
         }
     }
 }

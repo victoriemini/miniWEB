@@ -1,4 +1,9 @@
-<p align="center"><img src="docs/icone-512.png" width="128" alt="Ícone do miniWEB"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo.svg" width="420" alt="miniWEB">
+  </picture>
+</p>
 
 # miniWEB
 
@@ -14,12 +19,13 @@
 - **Identidade do jogo**: save, configurações, capa e "jogado em" ficam guardados por uma chave do conteúdo do jogo (ou pelo `id` do `miniweb.json`), não pelo nome: renomear ou mover o arquivo não perde nada. Dados das versões até a 0.8 (guardados pelo nome) são migrados sozinhos.
 - **Saves em arquivo**: `localStorage` e IndexedDB do jogo (e os SharedObjects do Flash) são exportados para um `.sav.json` ao sair, ao pausar e a cada minuto. Eles são restaurados ao abrir, então dá para sincronizar (Syncthing) e reinstalar sem perder o progresso.
 - **Biblioteca**: abas **Descobrir** (continuar jogando, favoritos, mais jogados, adicionados recentemente), **Todos**, **Favoritos**, **Flash** e **HTML5**; busca, grade ou lista, ordenação; menu lateral (configurações, pastas, controles, saves, baixar por URL, ajuda, sobre). Pastas de jogos com subpastas.
-- **Página do jogo**: capa em destaque, Jogar, favorito, configurações, capa e lixeira; compatibilidade (Flash/HTML5 e motor detectado, cursor, teclado, controle); "Sobre" (campo `descricao` do `miniweb.json`) e informações: tempo de jogo, último acesso, tamanho, save, arquivo.
+- **Página do jogo**: capa em destaque, Jogar, favorito, configurações, capa e lixeira; compatibilidade (Flash/HTML5 e motor detectado, cursor, teclado, controle); "Sobre" (campo `description` do `miniweb.json`) e informações: tempo de jogo, último acesso, tamanho, save, arquivo.
 - **Capas**: imagem com o mesmo nome do jogo, imagens de dentro do jogo (é possível escolher qual), ícones padrão dos motores e foto automática da tela.
 - **Adicionar por URL**: a partir da página do jogo (ex.: itch.io), o app acha o jogo, grava os arquivos enquanto você joga um pouco, completa o que faltar e gera o `.web`. Dá também para compartilhar o link do navegador para o miniWEB.
 - **Feito para controle**: D-pad e botão A navegam por tudo; títulos compridos correm como letreiro. Na biblioteca: **A** abre a página do jogo (lá, A de novo joga), **Y** opções rápidas, **X** buscar, **L/R** troca de aba, **Select** ordenar e exibir, **Start** configurações (com barra de dicas quando há controle).
 - **Menu de pausa** (Voltar durante o jogo): continuar, salvar agora, usar a tela atual como capa, recarregar, sair. Enquanto o menu está aberto, o jogo pausa de verdade: o áudio (WebAudio e `<audio>`) é suspenso e o `requestAnimationFrame` é segurado.
-- **Configurações em páginas**: Pastas de jogos, Controles, Saves, Configurações avançadas (caminhos personalizados, cache de capas, backup) e Sobre.
+- **Configurações em páginas**: Pastas de jogos, Controles, Saves, Configurações avançadas (idioma, caminhos personalizados, cache de capas, backup) e Sobre.
+- **Idioma**: a interface segue o idioma do aparelho (português ou inglês; outros idiomas caem no inglês). Dá para fixar um idioma em Configurações avançadas → Idioma.
 - **Backup**: exporta e importa configurações, perfis, ajustes por jogo, capas escolhidas e saves da pasta de dados (`/sdcard/miniWEB-backup`). O assistente oferece restaurar ao reinstalar.
 - **Por jogo** (página do jogo, ou segurar/Y na biblioteca): favorito, perfil de controle, controle virtual, cursor, orientação, capa, apagar save. O tempo de jogo é contado só com o jogo aberto e fora do menu de pausa.
 - **Sair**: pelo menu de pausa ou Select+Start por 1 s, sempre salvando. Aberto pelo Cocoon/ES-DE, o player sai também dos recentes, para o launcher não achá-lo "já aberto" na próxima vez.
@@ -29,10 +35,10 @@
 Um `.zip` renomeado. O player usa o `index.html` mais raso. Opcionalmente, um `miniweb.json` ao lado dele:
 
 ```json
-{"id": "itch:123456", "descricao": "Texto da página do jogo", "autor": "Estúdio", "gamepad": true, "cursor": false, "orientacao": "paisagem", "capa": "capa.png", "teclado": {"A": "Space", "DPAD_UP": "ArrowUp"}}
+{"id": "itch:123456", "description": "Texto da página do jogo", "author": "Estúdio", "gamepad": true, "cursor": false, "orientation": "landscape", "cover": "cover.png", "keyboard": {"A": "Space", "DPAD_UP": "ArrowUp"}}
 ```
 
-`id` (opcional, formato `fonte:id`) fixa a identidade do jogo, mesmo que o conteúdo mude numa atualização.
+`id` (opcional, formato `fonte:id`) fixa a identidade do jogo, mesmo que o conteúdo mude numa atualização. As chaves em português das versões anteriores (`descricao`, `autor`, `orientacao` com `paisagem`/`retrato`/`livre`, `capa`, `teclado`) continuam valendo.
 
 ## Segurança
 - O jogo roda numa WebView **sem acesso à rede** (`setBlockNetworkLoads`) e sem acesso a arquivos do aparelho. Ele só enxerga o conteúdo do `.web`, servido pelo app numa origem própria por jogo (`https://g<hash>.miniweb.local/`).
@@ -56,17 +62,17 @@ Sem Gradle: `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. Requisitos (Homebre
 ./build.sh build
 ```
 
-O APK sai em `build/miniWEB.apk`. Na 1ª vez, o build baixa o Ruffle (versão fixa, conferida por SHA-256) para `assets/ruffle/` com `tools/baixar-ruffle.sh`.
+O APK sai em `build/miniWEB.apk`. Na 1ª vez, o build baixa o Ruffle (versão fixa, conferida por SHA-256) para `assets/ruffle/` com `tools/fetch-ruffle.sh`.
 
 **Assinatura**: os APKs oficiais (Releases) são assinados com a chave do projeto, que não está no repositório. Quem compila o código assina com a chave de debug do Android (automático). Um APK de debug não instala por cima do oficial, nem o contrário: desinstale antes e use o backup (Configurações avançadas → Exportar/Importar) para não perder nada.
 
 Certificado oficial (SHA-256): `8e:cf:f9:b7:6e:06:da:74:ac:dc:b5:f4:b6:09:ea:41:94:84:dc:9d:15:41:9a:89:51:cd:4c:6c:a3:51:b7:a3`
 
 ## Ferramentas
-- `tools/baixar_web.py <url> <pasta> --web Jogo.web`: baixa um jogo publicado (endereço do iframe) e gera o `.web`.
-- `tools/teste/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede, pausa (quadros/s e estado do áudio) e teclas (`adb logcat | grep TESTE`).
+- `tools/download_web.py <url> <pasta> --web Jogo.web`: baixa um jogo publicado (endereço do iframe) e gera o `.web`.
+- `tools/test-game/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede, pausa (quadros/s e estado do áudio) e teclas (`adb logcat | grep TEST`).
 
 ## Licença
-MIT (veja `LICENSE`). Inclui o decodificador Brotli do Google (MIT, `LICENSE-brotli.txt`), ícones Material Icons do Google (Apache 2.0) e o [Ruffle](https://github.com/ruffle-rs/ruffle) (MIT ou Apache 2.0; licenças em `assets/ruffle/` no APK). O ícone do app (`docs/icone.svg`) faz parte do projeto, sob a mesma licença MIT. Os jogos pertencem aos seus autores: use cópias offline só para uso pessoal.
+MIT (veja `LICENSE`). Inclui o decodificador Brotli do Google (MIT, `LICENSE-brotli.txt`), ícones Material Icons do Google (Apache 2.0) e o [Ruffle](https://github.com/ruffle-rs/ruffle) (MIT ou Apache 2.0; licenças em `assets/ruffle/` no APK). O ícone do app (`docs/icone.svg`) e o logo (`docs/logo.svg`) fazem parte do projeto, sob a mesma licença MIT. Os jogos pertencem aos seus autores: use cópias offline só para uso pessoal.
 
 Projeto pessoal do miniLAB, feito com a ajuda do Claude Code.

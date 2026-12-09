@@ -1,19 +1,19 @@
 #!/bin/bash
-# Compila o miniWEB sem Gradle (aapt2 + javac + d8 + apksigner).
-# Uso: ./build.sh [pasta-de-saida]     (padrão: $TMPDIR/miniweb-build)
-# Requisitos (Homebrew): openjdk@17, android-commandlinetools com "build-tools;35.0.0" e "platforms;android-35".
+# Builds miniWEB without Gradle (aapt2 + javac + d8 + apksigner).
+# Usage: ./build.sh [output-dir]     (default: $TMPDIR/miniweb-build)
+# Requirements (Homebrew): openjdk@17, android-commandlinetools with "build-tools;35.0.0" and "platforms;android-35".
 #
-# Assinatura:
-#   - Release: se existir a chave em $MINIWEB_KEYSTORE (padrão ~/.android/miniweb-release.jks), assina com ela.
-#     A senha vem de $MINIWEB_KS_PASS ou, no macOS, do Keychain (serviço "miniweb-release-keystore").
-#     A chave e a senha NUNCA vão para o repositório.
-#   - Debug: sem a chave de release (ex.: quem clonou o projeto), usa a chave de debug padrão do Android
-#     (~/.android/debug.keystore, senha pública "android"). Um APK de debug não atualiza um de release.
-#   - MINIWEB_DEBUG=1 força a chave de debug.
+# Signing:
+#   - Release: if the key exists at $MINIWEB_KEYSTORE (default ~/.android/miniweb-release.jks), signs with it.
+#     The password comes from $MINIWEB_KS_PASS or, on macOS, from the Keychain (service "miniweb-release-keystore").
+#     The key and the password NEVER go into the repository.
+#   - Debug: without the release key (e.g. someone who cloned the project), uses the standard Android debug key
+#     (~/.android/debug.keystore, public password "android"). A debug APK does not update a release one.
+#   - MINIWEB_DEBUG=1 forces the debug key.
 set -euo pipefail
 
-AQUI="$(cd "$(dirname "$0")" && pwd)"
-SAIDA="${1:-${TMPDIR:-/tmp}/miniweb-build}"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+OUT="${1:-${TMPDIR:-/tmp}/miniweb-build}"
 export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}"
 SDK="${ANDROID_SDK_ROOT:-/opt/homebrew/share/android-commandlinetools}"
 BT="$SDK/build-tools/35.0.0"
@@ -21,8 +21,8 @@ JAR="$SDK/platforms/android-35/android.jar"
 KS="$HOME/.android/debug.keystore"
 RKS="${MINIWEB_KEYSTORE:-$HOME/.android/miniweb-release.jks}"
 
-rm -rf "$SAIDA"; mkdir -p "$SAIDA"/{res,gen,classes,dex}
-SAIDA="$(cd "$SAIDA" && pwd)"   # caminho absoluto (o zip roda dentro de dex/)
+rm -rf "$OUT"; mkdir -p "$OUT"/{res,gen,classes,dex}
+OUT="$(cd "$OUT" && pwd)"   # absolute path (zip runs inside dex/)
 
 if [ ! -f "$KS" ]; then
   mkdir -p "$HOME/.android"
@@ -31,36 +31,36 @@ if [ ! -f "$KS" ]; then
     -dname "CN=Android Debug,O=Android,C=US" >/dev/null
 fi
 
-# Ruffle (Flash): baixado numa versão fixa e conferida por SHA-256, fora do git
-[ -f "$AQUI/assets/ruffle/ruffle.js" ] || "$AQUI/tools/baixar-ruffle.sh"
+# Ruffle (Flash): downloaded at a pinned version, checked by SHA-256, kept out of git
+[ -f "$ROOT/assets/ruffle/ruffle.js" ] || "$ROOT/tools/fetch-ruffle.sh"
 
-"$BT/aapt2" compile --dir "$AQUI/res" -o "$SAIDA/res/res.zip"
-"$BT/aapt2" link -I "$JAR" --manifest "$AQUI/AndroidManifest.xml" \
-  -A "$AQUI/assets" --java "$SAIDA/gen" -o "$SAIDA/base.apk" "$SAIDA/res/res.zip"
+"$BT/aapt2" compile --dir "$ROOT/res" -o "$OUT/res/res.zip"
+"$BT/aapt2" link -I "$JAR" --manifest "$ROOT/AndroidManifest.xml" \
+  -A "$ROOT/assets" --java "$OUT/gen" -o "$OUT/base.apk" "$OUT/res/res.zip"
 
-find "$AQUI/src" "$SAIDA/gen" -name '*.java' > "$SAIDA/fontes.txt"
+find "$ROOT/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 "$JAVA_HOME/bin/javac" -nowarn -Xlint:-options --release 8 -encoding UTF-8 \
-  -classpath "$JAR" -d "$SAIDA/classes" @"$SAIDA/fontes.txt"
+  -classpath "$JAR" -d "$OUT/classes" @"$OUT/sources.txt"
 
-"$BT/d8" --release --min-api 24 --lib "$JAR" --output "$SAIDA/dex" \
-  $(find "$SAIDA/classes" -name '*.class')
+"$BT/d8" --release --min-api 24 --lib "$JAR" --output "$OUT/dex" \
+  $(find "$OUT/classes" -name '*.class')
 
-cp "$SAIDA/base.apk" "$SAIDA/sem-assinatura.apk"
-(cd "$SAIDA/dex" && zip -q -j "$SAIDA/sem-assinatura.apk" classes.dex)
-"$BT/zipalign" -f -p 4 "$SAIDA/sem-assinatura.apk" "$SAIDA/alinhado.apk"
+cp "$OUT/base.apk" "$OUT/unsigned.apk"
+(cd "$OUT/dex" && zip -q -j "$OUT/unsigned.apk" classes.dex)
+"$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 if [ -f "$RKS" ] && [ -z "${MINIWEB_DEBUG:-}" ]; then
   if [ -z "${MINIWEB_KS_PASS:-}" ] && command -v security >/dev/null; then
     MINIWEB_KS_PASS="$(security find-generic-password -s miniweb-release-keystore -w)"
   fi
   export MINIWEB_KS_PASS
-  echo "Assinando com a chave de RELEASE ($RKS)"
+  echo "Signing with the RELEASE key ($RKS)"
   "$BT/apksigner" sign --ks "$RKS" --ks-pass env:MINIWEB_KS_PASS \
-    --out "$SAIDA/miniWEB.apk" "$SAIDA/alinhado.apk"
+    --out "$OUT/miniWEB.apk" "$OUT/aligned.apk"
 else
-  echo "Assinando com a chave de DEBUG"
+  echo "Signing with the DEBUG key"
   "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-    --out "$SAIDA/miniWEB.apk" "$SAIDA/alinhado.apk"
+    --out "$OUT/miniWEB.apk" "$OUT/aligned.apk"
 fi
-"$BT/apksigner" verify --print-certs "$SAIDA/miniWEB.apk" | grep -m1 "SHA-256"
-echo "APK: $SAIDA/miniWEB.apk"
-shasum -a 256 "$SAIDA/miniWEB.apk"
+"$BT/apksigner" verify --print-certs "$OUT/miniWEB.apk" | grep -m1 "SHA-256"
+echo "APK: $OUT/miniWEB.apk"
+shasum -a 256 "$OUT/miniWEB.apk"
