@@ -98,6 +98,9 @@ public class PlayerActivity extends Activity {
     private volatile File swfDir;          // loose Flash game: folder the .swf and its sibling files come from
     private volatile String swfUrl;          // Flash game: address of the .swf on the fake origin (null = HTML5 game)
     private volatile File saveFile;
+    // Flashpoint game zip (content/<host>/<path>): served on the game's original origin (http://<host>), so
+    // sitelocks pass and files the .swf loads from its own domain (or sibling domains) come from the zip
+    private volatile boolean flashpoint;
     private volatile boolean gameRunning = false;
     private long playTimerStart = 0;      // play time: start of the stretch being counted (0 = stopped)
     private String timedKey;
@@ -381,7 +384,7 @@ public class PlayerActivity extends Activity {
             menu.animate().alpha(1f).setDuration(120).start();
             web.evaluateJavascript("window.__miniwebPause&&window.__miniwebPause()", null);
             // Flash game: Ruffle pauses internally; WebView.onPause() with its WebGL alive freezes the app drawing
-            if (swfUrl == null) web.onPause();
+            if (swfUrl == null && !flashpoint) web.onPause();
             pauseMenuFirst.requestFocus();
         };
         View d = getWindow().getDecorView();
@@ -593,6 +596,7 @@ public class PlayerActivity extends Activity {
         closeZip();
         swfDir = null;
         swfUrl = null;
+        flashpoint = false;
         gameKey = GameId.keyFor(this, file);
         host = "g" + Integer.toHexString(gameKey.hashCode()) + DOMAIN;
         Log.d(TAG, "game: " + gameName + " key=" + gameKey);
@@ -607,6 +611,11 @@ public class PlayerActivity extends Activity {
             return;
         }
         ZipFile z = new ZipFile(file);
+        String fp = Flashpoint.zipId(z);
+        if (fp != null) {
+            prepareFlashpoint(z, fp);
+            return;
+        }
         String best = null;
         int depth = Integer.MAX_VALUE;
         String anyHtml = null, swf = null;
@@ -652,8 +661,49 @@ public class PlayerActivity extends Activity {
         registerSaveTarget();
     }
 
+    /** Flashpoint zip: start URL from the catalog (launchCommand), or the first .swf in the zip. */
+    private void prepareFlashpoint(ZipFile z, String id) throws IOException {
+        Flashpoint.Entry e = Flashpoint.find(this, id);
+        String launch = e != null ? e.url : null;
+        if (launch == null || launch.isEmpty()) {
+            Enumeration<? extends ZipEntry> en = z.entries();
+            while (en.hasMoreElements() && launch == null) {
+                String n = en.nextElement().getName();
+                if (n.startsWith("content/") && n.toLowerCase(Locale.ROOT).endsWith(".swf")) launch = "http://" + n.substring(8);
+            }
+        }
+        Uri u = launch == null ? null : Uri.parse(launch);
+        if (u == null || u.getHost() == null) {
+            z.close();
+            throw new IOException(getString(R.string.web_missing_index));
+        }
+        flashpoint = true;
+        if (e != null) gameName = e.title;   // the zip is named by id; title for the pause menu and the save file name
+        zip = z;
+        root = "content/";
+        host = u.getHost();
+        String path = u.getPath() == null ? "/" : u.getPath();
+        if (path.toLowerCase(Locale.ROOT).endsWith(".swf")) {
+            pageName = FLASH;
+            swfUrl = launch;
+        } else {
+            // the game starts on an HTML page that embeds the .swf: Ruffle replaces the <object>/<embed> there
+            if (path.endsWith("/")) path += "index.html";
+            pageName = path.substring(1);
+        }
+        Log.d(TAG, "flashpoint: " + id + " → " + launch);
+        saveFile = Prefs.saveFile(this, gamePath, gameName, gameKey);
+        resolveConfig(null);
+        registerSaveTarget();
+    }
+
+    /** Distinguishes games that share an origin (Flashpoint games on the same host) when a save arrives late. */
+    private static String saveToken(String gameKey) {
+        return Integer.toHexString(gameKey.hashCode());
+    }
+
     private void registerSaveTarget() {
-        if (host != null && saveFile != null) saveTargets.put(host, new String[]{saveFile.getPath(), gameKey});
+        if (host != null && saveFile != null) saveTargets.put(host + "#" + saveToken(gameKey), new String[]{saveFile.getPath(), gameKey});
     }
 
     /**
@@ -668,7 +718,7 @@ public class PlayerActivity extends Activity {
     private void resolveConfig(ZipFile z) {
         boolean gp = true;
         String orient = "";
-        boolean flash = swfUrl != null;
+        boolean flash = swfUrl != null || flashpoint;
         Boolean cur = null;
         Map<Integer, Integer> map = new HashMap<>();
         if (flash) {
@@ -760,7 +810,7 @@ public class PlayerActivity extends Activity {
         notice.setVisibility(View.GONE);
         web.clearHistory();
         // the boot page restores the save (if any) and then opens the game
-        web.loadUrl("https://" + host + BOOT);
+        web.loadUrl((flashpoint ? "http://" : "https://") + host + BOOT);
         web.requestFocus();
     }
 
@@ -844,6 +894,7 @@ public class PlayerActivity extends Activity {
     }
 
     private WebResourceResponse serve(Uri url) {
+        if (flashpoint) return serveFlashpoint(url);
         ZipFile z = zip;
         File folder = swfDir;
         String h = host;
@@ -904,6 +955,76 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    /**
+     * Flashpoint game: any host with files under content/&lt;host&gt;/ in the zip is answered from there; the app pages
+     * (boot, Flash page, Ruffle) live on the main host. Everything else gets 404 (games stay offline).
+     */
+    private WebResourceResponse serveFlashpoint(Uri url) {
+        ZipFile z = zip;
+        String main = host;
+        String h = url.getHost();
+        if (z == null || main == null || h == null) return null;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "no-store");
+        headers.put("Cross-Origin-Resource-Policy", "cross-origin");
+        String path = url.getPath();
+        if (path == null || path.isEmpty()) path = "/";
+        if (main.equals(h)) {
+            if (BOOT.equals(path)) {
+                String html = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>miniWEB</title></head>"
+                        + "<body style=\"background:#000\"><script>" + JS_BOOT + "</script></body></html>";
+                return response("text/html", 200, "OK", headers, new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
+            }
+            if (path.startsWith(RUFFLE)) return serveRuffle(path.substring(RUFFLE.length()), headers);
+            if (swfUrl != null && path.equals("/" + FLASH)) {
+                byte[] html = inject(flashPage(swfUrl)).getBytes(StandardCharsets.UTF_8);
+                return response("text/html", 200, "OK", headers, new ByteArrayInputStream(html));
+            }
+        }
+        if (path.endsWith("/")) path += "index.html";
+        ZipEntry e = z.getEntry("content/" + h + path);
+        if (e == null && url.getEncodedPath() != null) e = z.getEntry("content/" + h + url.getEncodedPath());
+        if (e == null) e = z.getEntry("content/" + h.toLowerCase(Locale.ROOT) + path);
+        if (e == null || e.isDirectory()) {
+            Log.d(TAG, "flashpoint: not found " + h + path);
+            return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+        }
+        try {
+            InputStream in = z.getInputStream(e);
+            String type = mimeType(e.getName());
+            if (type.equals("text/html")) {
+                String html = inject(new String(readAll(in), StandardCharsets.UTF_8));
+                Matcher m = HEAD.matcher(html);   // the polyfill goes first, so its pause wins over the generic one
+                html = m.find() ? html.substring(0, m.end()) + RUFFLE_POLYFILL + html.substring(m.end()) : RUFFLE_POLYFILL + html;
+                return response(type, 200, "OK", headers, new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
+            }
+            if (path.toLowerCase(Locale.ROOT).endsWith(".swf")) type = "application/x-shockwave-flash";
+            return response(type, 200, "OK", headers, in);
+        } catch (IOException ex) {
+            Log.w(TAG, "failed reading " + e.getName(), ex);
+            return response("text/plain", 500, "Error", headers, new ByteArrayInputStream(new byte[0]));
+        }
+    }
+
+    /**
+     * For Flashpoint games that start on an HTML page: Ruffle replaces the page's Flash &lt;object&gt;/&lt;embed&gt;, and the
+     * pause menu uses Ruffle's own pause (holding frames with live WebGL freezes the app drawing).
+     */
+    private static final String RUFFLE_POLYFILL = "<script>window.RufflePlayer=window.RufflePlayer||{};"
+            + "window.RufflePlayer.config={publicPath:'" + RUFFLE + "',polyfills:true,autoplay:'on',unmuteOverlay:'hidden',"
+            + "splashScreen:false,letterbox:'on',contextMenu:'off',showSwfDownload:false,warnOnUnsupportedContent:false,"
+            + "openUrlMode:'deny',allowFullscreen:false,logLevel:'warn',quality:'high'};"
+            + "function __mwRuffle(m){document.querySelectorAll('ruffle-object,ruffle-embed,ruffle-player').forEach(function(p){"
+            + "try{var r=p.ruffle?p.ruffle():p;if(r[m])r[m]();else if(p[m])p[m]();}catch(e){}});}"
+            + "window.__miniwebPause=function(){__mwRuffle('pause');};window.__miniwebResume=function(){__mwRuffle('play');};"
+            // a page with a single Flash movie (a game page): the movie fills the screen (Ruffle keeps the aspect ratio)
+            + "function __mwFit(){var l=document.querySelectorAll('ruffle-object,ruffle-embed');if(l.length!=1)return;"
+            + "l[0].style.cssText+=';position:fixed!important;left:0!important;top:0!important;width:100vw!important;"
+            + "height:100vh!important;z-index:2147483647;background:#000';document.documentElement.style.background='#000';}"
+            + "[300,1000,2500].forEach(function(t){setTimeout(__mwFit,t);});"
+            + "</script><script src=\"" + RUFFLE + "ruffle.js\"></script>";
+
     /** Ruffle files (assets/ruffle in the APK). */
     private WebResourceResponse serveRuffle(String asset, Map<String, String> headers) {
         if (!asset.matches("[A-Za-z0-9._-]+")) return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
@@ -956,7 +1077,9 @@ public class PlayerActivity extends Activity {
                 // live WebGL freezes the app drawing
                 + "function ch(m){try{if(r[m])r[m]();else if(p[m])p[m]();}catch(e){console.log('miniweb: '+m+' '+e);}}"
                 + "window.__miniwebPause=function(){ch('pause');};window.__miniwebResume=function(){ch('play');};"
-                + "Promise.resolve(r.load({url:'" + swf + "'})).then(function(){p.focus();})"
+                // base: relative addresses the movie loads (config.xml, other .swf) resolve against the .swf folder, as in
+                // the standalone Flash Player, not against this page in /__miniweb/
+                + "Promise.resolve(r.load({url:'" + swf + "',base:'" + swf.substring(0, swf.lastIndexOf('/') + 1) + "'})).then(function(){p.focus();})"
                 + ".catch(function(e){console.log('miniweb: ruffle '+e);});"
                 + "document.addEventListener('pointerdown',function(){p.focus();},true);})();"
                 + "</script></body></html>";
@@ -1001,7 +1124,8 @@ public class PlayerActivity extends Activity {
     private static final Pattern HEAD = Pattern.compile("<head[^>]*>", Pattern.CASE_INSENSITIVE);
 
     private String inject(String html) {
-        String tag = "<script>" + JS_COMMON + SHIM + JS_PAUSE + JS_EXPORT + "</script>";
+        String k = gameKey;
+        String tag = "<script>window.__mwId='" + (k != null ? saveToken(k) : "") + "';" + JS_COMMON + SHIM + JS_PAUSE + JS_EXPORT + "</script>";
         Matcher m = HEAD.matcher(html);
         if (m.find()) return html.substring(0, m.end()) + tag + html.substring(m.end());
         return tag + html;
@@ -1092,9 +1216,9 @@ public class PlayerActivity extends Activity {
             + "E.dbNames().then(function(l){l.sort();return Promise.all(l.map(function(n){return dump(n).catch(function(e){console.log('miniweb: idb '+n+' '+e);return null;});}));})"
             + ".then(function(dbs){dbs=dbs.filter(Boolean);"
             + "var realKeys=Object.keys(ls).filter(function(k){return !/^GDJS-internal-player-uuid$/.test(k);});"
-            + "if(!realKeys.length&&!dbs.length){N.writeSave(location.host,'');return;}"
-            + "N.writeSave(location.host,JSON.stringify({miniweb:1,ls:ls,idb:dbs}));})"
-            + ".catch(function(e){console.log('miniweb: export '+e);N.writeSave(location.host,'');});};";
+            + "if(!realKeys.length&&!dbs.length){N.writeSave(location.host+'#'+window.__mwId,'');return;}"
+            + "N.writeSave(location.host+'#'+window.__mwId,JSON.stringify({miniweb:1,ls:ls,idb:dbs}));})"
+            + ".catch(function(e){console.log('miniweb: export '+e);N.writeSave(location.host+'#'+window.__mwId,'');});};";
 
     /** Boot page: clears (if requested), restores the save from the file (if newer) and opens the game. */
     private static final String JS_BOOT = JS_COMMON
@@ -1284,7 +1408,7 @@ public class PlayerActivity extends Activity {
                 if (f != null) Prefs.sp(PlayerActivity.this).edit()
                         .putString(keyHash(), sha1(readAll(new FileInputStream(f)))).apply();
             } catch (Exception ignored) { }
-            ui.post(() -> Toast.makeText(PlayerActivity.this, "Save restaurado", Toast.LENGTH_SHORT).show());
+            ui.post(() -> Toast.makeText(PlayerActivity.this, R.string.save_restored, Toast.LENGTH_SHORT).show());
         }
 
         @JavascriptInterface

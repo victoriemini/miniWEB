@@ -58,6 +58,7 @@
     <string name="covers">Capas</string>
     <string name="creating_web">Criando o .web (%1$d arquivos)…</string>
     <string name="credits">Créditos</string>
+    <string name="credits_flashpoint">Jogos do Flashpoint: catálogo e downloads do Flashpoint Archive (flashpointarchive.org), um projeto de preservação mantido por doações. Os jogos pertencem aos seus autores.</string>
     <string name="credits_text">Um projeto miniLAB, de Victor Iemini, feito com Claude Code.\nDecodificador Brotli: © Brotli Authors, licença MIT (github.com/google/brotli).\nÍcones das configurações: Material Icons (Google), licença Apache 2.0.\nJogos Flash: Ruffle (ruffle.rs), © Ruffle LLC e colaboradores, licença MIT ou Apache 2.0.\nOs jogos pertencem aos seus autores.</string>
     <string name="custom">Personalizada</string>
     <string name="custom_ellipsis">Personalizada…</string>
@@ -80,6 +81,7 @@
     <string name="discard">Descartar</string>
     <string name="done_file">Pronto: %1$s</string>
     <string name="download_by_url">Baixar jogo por URL</string>
+    <string name="download_size">Tamanho do download</string>
     <string name="duration_h">%1$d h</string>
     <string name="duration_h_min">%1$d h %2$d min</string>
     <string name="duration_min">%1$d min</string>
@@ -105,6 +107,12 @@
     <string name="finish">Concluir</string>
     <string name="folders">Pastas</string>
     <string name="folders_desc">Os jogos (.web e .swf) destas pastas aparecem na biblioteca. Os arquivos nunca são apagados pelo app.</string>
+    <string name="fp_checksum_failed">O arquivo baixado veio corrompido (o checksum não confere). Tente de novo.</string>
+    <string name="fp_downloading">Baixando… %1$d%%</string>
+    <string name="fp_install">Instalar · %1$s</string>
+    <string name="fp_installed">Instalado.</string>
+    <string name="fp_one_at_a_time">Outro jogo está sendo baixado. Espere terminar (um download por vez, para poupar os servidores do Flashpoint).</string>
+    <string name="fp_source">Flashpoint Archive (flashpointarchive.org)</string>
     <string name="free">Livre</string>
     <string name="from_game">Do jogo</string>
     <string name="from_game_default_on">Do jogo (padrão: ligado)</string>
@@ -183,8 +191,10 @@
     <string name="profile_saved">Perfil salvo.</string>
     <string name="profile_suggestion">Sugestão: setas + Z/X</string>
     <string name="profiles">Perfis</string>
+    <string name="publisher">Publicador</string>
     <string name="recording_counter">Gravando: %1$d arquivos · %2$s</string>
     <string name="recording_discarded">Os arquivos gravados serão descartados.</string>
+    <string name="release_date">Lançamento</string>
     <string name="reload_game">Recarregar o jogo</string>
     <string name="remove">Remover</string>
     <string name="remove_folder_msg">%1$s\n\nOs arquivos não são apagados.</string>
@@ -210,6 +220,7 @@
     <string name="save_not_created">Ainda não existe</string>
     <string name="save_now">Salvar agora</string>
     <string name="save_pick_folder">(escolha a pasta)</string>
+    <string name="save_restored">Save restaurado</string>
     <string name="saves">Saves</string>
     <string name="saves_desc">O save do jogo é copiado para &lt;nome&gt;.sav.json ao sair, ao pausar e a cada minuto, e restaurado ao abrir. Savestate não existe em jogo web.</string>
     <string name="saves_storage">Saves e armazenamento</string>
@@ -223,6 +234,7 @@
     <string name="search_subfolders">Procurar também nas subpastas</string>
     <string name="search_subfolders_q">Procurar nas subpastas?</string>
     <string name="searches_subfolders_tap">Procura nas subpastas (toque para mudar)</string>
+    <string name="series">Série</string>
     <string name="settings">Configurações</string>
     <string name="setup_access_1">Para listar os jogos das suas pastas, guardar saves onde você quiser e abrir jogos pelo Cocoon/ES-DE, o miniWEB precisa de \"acesso a todos os arquivos\".</string>
     <string name="setup_access_2">Os jogos continuam isolados: eles não leem seus arquivos nem acessam a internet.</string>
@@ -257,8 +269,10 @@
     <string name="sort_name_az">Nome (A–Z)</string>
     <string name="sort_name_za">Nome (Z–A)</string>
     <string name="sort_recent">Jogados recentemente</string>
+    <string name="source">Fonte</string>
     <string name="source_code">Código-fonte</string>
     <string name="source_code_desc">github.com/victoriemini/miniWEB · licença MIT</string>
+    <string name="status">Estado</string>
     <string name="stick_cursor">Cursor no analógico</string>
     <string name="stick_cursor_hint">Analógico move o cursor; A ou R2 clica</string>
     <string name="stop_recording_q">Parar a gravação?</string>
@@ -271,6 +285,10 @@
     <string name="this_folder_only_tap">Só esta pasta (toque para mudar)</string>
     <string name="under_a_minute">Menos de 1 min</string>
     <string name="unfavorite">Tirar dos favoritos</string>
+    <string name="uninstall">Desinstalar</string>
+    <string name="uninstall_msg">Apaga o jogo baixado (%1$s). O save continua.</string>
+    <string name="uninstall_q">Desinstalar?</string>
+    <string name="uninstalled">Jogo desinstalado.</string>
     <string name="url_desc">Cole o endereço da página do jogo (itch.io ou outro site) ou o endereço do próprio jogo.</string>
     <string name="use_path">Usar %1$s</string>
     <string name="use_screen_as_cover">Usar esta tela como capa</string>

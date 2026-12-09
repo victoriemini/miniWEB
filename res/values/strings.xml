@@ -58,6 +58,7 @@
     <string name="covers">Covers</string>
     <string name="creating_web">Creating the .web (%1$d files)…</string>
     <string name="credits">Credits</string>
+    <string name="credits_flashpoint">Flashpoint games: catalog and downloads from Flashpoint Archive (flashpointarchive.org), a preservation project kept up by donations. Games belong to their authors.</string>
     <string name="credits_text">A miniLAB project by Victor Iemini, made with Claude Code.\nBrotli decoder: © Brotli Authors, MIT license (github.com/google/brotli).\nSettings icons: Material Icons (Google), Apache 2.0 license.\nFlash games: Ruffle (ruffle.rs), © Ruffle LLC and contributors, MIT or Apache 2.0 license.\nGames belong to their authors.</string>
     <string name="custom">Custom</string>
     <string name="custom_ellipsis">Custom…</string>
@@ -80,6 +81,7 @@
     <string name="discard">Discard</string>
     <string name="done_file">Done: %1$s</string>
     <string name="download_by_url">Download game by URL</string>
+    <string name="download_size">Download size</string>
     <string name="duration_h">%1$d h</string>
     <string name="duration_h_min">%1$d h %2$d min</string>
     <string name="duration_min">%1$d min</string>
@@ -105,6 +107,12 @@
     <string name="finish">Finish</string>
     <string name="folders">Folders</string>
     <string name="folders_desc">Games (.web and .swf) in these folders show up in the library. The app never deletes files.</string>
+    <string name="fp_checksum_failed">The downloaded file is corrupted (checksum mismatch). Try again.</string>
+    <string name="fp_downloading">Downloading… %1$d%%</string>
+    <string name="fp_install">Install · %1$s</string>
+    <string name="fp_installed">Installed.</string>
+    <string name="fp_one_at_a_time">Another game is downloading. Wait for it to finish (one download at a time, to go easy on the Flashpoint servers).</string>
+    <string name="fp_source">Flashpoint Archive (flashpointarchive.org)</string>
     <string name="free">Free</string>
     <string name="from_game">From the game</string>
     <string name="from_game_default_on">From the game (default: on)</string>
@@ -183,8 +191,10 @@
     <string name="profile_saved">Profile saved.</string>
     <string name="profile_suggestion">Suggestion: arrows + Z/X</string>
     <string name="profiles">Profiles</string>
+    <string name="publisher">Publisher</string>
     <string name="recording_counter">Recording: %1$d files · %2$s</string>
     <string name="recording_discarded">The recorded files will be discarded.</string>
+    <string name="release_date">Released</string>
     <string name="reload_game">Reload game</string>
     <string name="remove">Remove</string>
     <string name="remove_folder_msg">%1$s\n\nThe files are not deleted.</string>
@@ -210,6 +220,7 @@
     <string name="save_not_created">Not created yet</string>
     <string name="save_now">Save now</string>
     <string name="save_pick_folder">(choose the folder)</string>
+    <string name="save_restored">Save restored</string>
     <string name="saves">Saves</string>
     <string name="saves_desc">The game save is copied to &lt;name&gt;.sav.json on exit, on pause and every minute, and restored on launch. Web games have no savestates.</string>
     <string name="saves_storage">Saves and storage</string>
@@ -223,6 +234,7 @@
     <string name="search_subfolders">Also search subfolders</string>
     <string name="search_subfolders_q">Search subfolders?</string>
     <string name="searches_subfolders_tap">Searches subfolders (tap to change)</string>
+    <string name="series">Series</string>
     <string name="settings">Settings</string>
     <string name="setup_access_1">To list the games in your folders, keep saves wherever you want and open games from Cocoon/ES-DE, miniWEB needs \"All files access\".</string>
     <string name="setup_access_2">Games stay isolated: they cannot read your files or reach the internet.</string>
@@ -257,8 +269,10 @@
     <string name="sort_name_az">Name (A–Z)</string>
     <string name="sort_name_za">Name (Z–A)</string>
     <string name="sort_recent">Recently played</string>
+    <string name="source">Source</string>
     <string name="source_code">Source code</string>
     <string name="source_code_desc">github.com/victoriemini/miniWEB · MIT license</string>
+    <string name="status">Status</string>
     <string name="stick_cursor">Stick cursor</string>
     <string name="stick_cursor_hint">The stick moves the cursor; A or R2 clicks</string>
     <string name="stop_recording_q">Stop recording?</string>
@@ -271,6 +285,10 @@
     <string name="this_folder_only_tap">This folder only (tap to change)</string>
     <string name="under_a_minute">Less than 1 min</string>
     <string name="unfavorite">Remove from favorites</string>
+    <string name="uninstall">Uninstall</string>
+    <string name="uninstall_msg">Deletes the downloaded game (%1$s). Your save stays.</string>
+    <string name="uninstall_q">Uninstall?</string>
+    <string name="uninstalled">Game uninstalled.</string>
     <string name="url_desc">Paste the address of the game page (itch.io or another site) or of the game itself.</string>
     <string name="use_path">Use %1$s</string>
     <string name="use_screen_as_cover">Use this screen as cover</string>

@@ -112,6 +112,8 @@ final class GameId {
         try {
             if (isSwf(f)) return "local:" + hash(f);
             try (ZipFile z = new ZipFile(f)) {
+                String fp = Flashpoint.zipId(z);
+                if (fp != null) return Flashpoint.KEY_PREFIX + fp;
                 ZipEntry cfg = z.getEntry(Library.rootOf(z) + "miniweb.json");
                 if (cfg != null) {
                     try (InputStream in = z.getInputStream(cfg)) {

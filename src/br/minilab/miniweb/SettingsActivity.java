@@ -205,7 +205,7 @@ public class SettingsActivity extends BaseActivity {
                 startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/victoriemini/miniWEB")));
             } catch (Exception ignored) { }
         }));
-        add(Ui.row(this, getString(R.string.credits), getString(R.string.credits_text), null, null));
+        add(Ui.row(this, getString(R.string.credits), getString(R.string.credits_text) + "\n" + getString(R.string.credits_flashpoint), null, null));
         add(Ui.row(this, getString(R.string.how_it_works), getString(R.string.how_it_works_text), null, null));
     }
 

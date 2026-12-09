@@ -46,18 +46,20 @@ public class MainActivity extends BaseActivity {
     private static boolean introShown = false;
 
     /** Tabs: keys and labels. Stores (Flashpoint, itch.io) join here when they exist. */
-    private static final String[] TABS = {"discover", "all", "favorites", "flash", "html5"};
+    private static final String[] TABS = {"discover", "all", "favorites", "flash", "html5", "flashpoint"};
     private String tabLabel(String key) {
         switch (key) {
             case "discover": return getString(R.string.tab_discover);
             case "all": return getString(R.string.tab_all);
             case "favorites": return getString(R.string.tab_favorites);
             case "flash": return "Flash";
+            case "flashpoint": return "Flashpoint";
             default: return "HTML5";
         }
     }
 
     private List<Library.Game> allGames = new ArrayList<>();
+    private List<Library.Game> storeGames = new ArrayList<>();   // Flashpoint tab: the whole catalog (installed or not)
     private final List<Library.Game> visibleGames = new ArrayList<>();
     private GridView grid;
     private ScrollView discoverView;
@@ -244,7 +246,8 @@ public class MainActivity extends BaseActivity {
             String name = tabLabel(k);
             if (k.equals("discover")) { t.setText(name); continue; }
             int n = 0;
-            for (Library.Game j : allGames) if (inTab(j, k)) n++;
+            if (k.equals("flashpoint")) n = storeGames.size();
+            else for (Library.Game j : allGames) if (inTab(j, k)) n++;
             t.setText(name + " (" + n + ")");
         }
     }
@@ -263,7 +266,8 @@ public class MainActivity extends BaseActivity {
         searchButton.setVisibility(View.GONE);
         search.setVisibility(View.VISIBLE);
         closeSearchButton.setVisibility(View.VISIBLE);
-        if (!tab.equals("all")) { tab = "all"; highlightTab(); }   // search covers the whole library
+        // search covers the whole library (or the whole store, in a store tab)
+        if (!tab.equals("all") && !tab.equals("flashpoint")) { tab = "all"; highlightTab(); }
         search.requestFocus();
         ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search, 0);
         applyFilter();
@@ -413,9 +417,17 @@ public class MainActivity extends BaseActivity {
         new Thread(() -> {
             List<Library.Game> l = Library.scan(this);
             Library.sortGames(this, l);
+            java.util.Map<String, Library.Game> installed = new java.util.HashMap<>();
+            for (Library.Game g : l) if (g.fpId != null) installed.put(g.fpId, g);
+            List<Library.Game> store = new ArrayList<>();
+            for (Flashpoint.Entry e : Flashpoint.catalog(this)) {
+                Library.Game g = installed.get(e.id);
+                store.add(g != null ? g : new Library.Game(Flashpoint.file(this, e.id), e));
+            }
             ui.post(() -> {
                 if (thisLoad != loadGen) return;
                 allGames = l;
+                storeGames = store;
                 updateTabCounts();
                 applyFilter();
                 View f = getCurrentFocus();
@@ -438,12 +450,15 @@ public class MainActivity extends BaseActivity {
         boolean desc = tab.equals("discover") && search.getVisibility() != View.VISIBLE;
         String q = Library.normalize(search.getText().toString().trim());
         visibleGames.clear();
-        for (Library.Game j : allGames) if (inTab(j, tab) && (q.isEmpty() || j.searchKey.contains(q))) visibleGames.add(j);
+        boolean store = tab.equals("flashpoint");
+        for (Library.Game j : store ? storeGames : allGames) {
+            if ((store || inTab(j, tab)) && (q.isEmpty() || j.searchKey.contains(q))) visibleGames.add(j);
+        }
         adapter.notifyDataSetChanged();
         grid.setVisibility(desc ? View.GONE : View.VISIBLE);
         discoverView.setVisibility(desc ? View.VISIBLE : View.GONE);
         if (desc) renderDiscover();
-        if (allGames.isEmpty()) {
+        if (allGames.isEmpty() && !store) {
             emptyView.setText(Prefs.folders(this).isEmpty() && Prefs.looseGames(this).isEmpty()
                     ? getString(R.string.empty_no_games) : getString(R.string.empty_no_files));
             emptyView.setVisibility(View.VISIBLE);
@@ -516,10 +531,12 @@ public class MainActivity extends BaseActivity {
         Intent i = new Intent(this, GameActivity.class);
         i.putExtra("path", j.file.getPath());
         i.putExtra("loose", j.loose);
+        if (j.fpId != null) i.putExtra("fpId", j.fpId);
         startActivity(i);
     }
 
     private void play(Library.Game j) {
+        if (!j.file.isFile()) { openGamePage(j); return; }   // store game not installed yet: the page offers Install
         Prefs.markPlayed(this, j.gameKey);
         Intent i = new Intent(this, PlayerActivity.class);
         i.putExtra("path", j.file.getPath());

@@ -35,8 +35,21 @@ final class Library {
         final String tags; // the rest: (BR) [gameJAM] ...
         final boolean loose;
         final String searchKey;
+        final String fpId;      // Flashpoint catalog id (installed or not), or null
 
-        boolean flash() { return GameId.isSwf(file); }
+        boolean flash() { return fpId != null || GameId.isSwf(file); }
+
+        /** Flashpoint game: f is where the zip is (or would be) installed. */
+        Game(File f, Flashpoint.Entry e) {
+            file = f;
+            loose = false;
+            name = e.title;
+            gameKey = e.gameKey();
+            title = e.title;
+            tags = "";
+            searchKey = normalize(e.title);
+            fpId = e.id;
+        }
 
         Game(Context c, File f, boolean loose) {
             file = f;
@@ -47,6 +60,7 @@ final class Library {
             title = k > 0 ? name.substring(0, k).trim() : name;
             tags = k > 0 ? name.substring(k).trim() : "";
             searchKey = normalize(name);
+            fpId = gameKey.startsWith(Flashpoint.KEY_PREFIX) ? gameKey.substring(Flashpoint.KEY_PREFIX.length()) : null;
         }
     }
 
@@ -65,6 +79,7 @@ final class Library {
     static List<Game> scan(Context c) {
         List<Game> r = new ArrayList<>();
         Set<String> seen = new HashSet<>();
+        for (Game g : Flashpoint.installedGames(c)) if (seen.add(g.file.getAbsolutePath())) r.add(g);
         if (!Prefs.canReadFiles()) return r;
         for (Prefs.Folder p : Prefs.folders(c)) {
             scanFolder(c, new File(p.path), p.recursive ? 8 : 0, r, seen);
@@ -237,6 +252,12 @@ final class Library {
         JSONObject cfg = new JSONObject();   // miniweb.json (empty if missing)
         String engine;                        // engine detected from the files (or null)
         int fileCount;
+    }
+
+    static Info emptyInfo(String engine) {
+        Info r = new Info();
+        r.engine = engine;
+        return r;
     }
 
     static Info readInfo(File f) {

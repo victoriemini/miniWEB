@@ -32,19 +32,21 @@ public class GameActivity extends BaseActivity {
     private Button play, starButton;
     private ImageView coverBackdrop, coverFront;
     private Library.Info info;
+    private Flashpoint.Entry entry;   // Flashpoint catalog entry (store game), or null
     private boolean aboutExpanded = false;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         String path = getIntent().getStringExtra("path");
-        File f = path == null ? null : new File(path);
-        if (f == null || !f.isFile()) {
+        entry = Flashpoint.find(this, getIntent().getStringExtra("fpId"));
+        File f = entry != null ? Flashpoint.file(this, entry.id) : path == null ? null : new File(path);
+        if (f == null || (entry == null && !f.isFile())) {
             Toast.makeText(this, getString(R.string.game_file_not_found), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
-        game = new Library.Game(this, f, getIntent().getBooleanExtra("loose", false));
+        game = entry != null ? new Library.Game(f, entry) : new Library.Game(this, f, getIntent().getBooleanExtra("loose", false));
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(Ui.BACKGROUND);
         s.setFillViewport(true);
@@ -55,7 +57,7 @@ public class GameActivity extends BaseActivity {
         render();
         play.requestFocus();
         new Thread(() -> {
-            final Library.Info i = Library.readInfo(f);
+            final Library.Info i = f.isFile() ? Library.readInfo(f) : Library.emptyInfo("Flash");
             final Bitmap bm = Library.cover(this, game, 512);
             runOnUiThread(() -> {
                 if (isFinishing()) return;
@@ -129,7 +131,8 @@ public class GameActivity extends BaseActivity {
         actions.setPadding(p, Ui.dp(this, 4), p, 0);
         play = Ui.button(this, getString(R.string.play_button), true);
         play.setTextSize(18);
-        play.setOnClickListener(v -> play());
+        play.setOnClickListener(v -> { if (installed()) play(); else install(); });
+        updatePlayButton();
         actions.addView(play, new LinearLayout.LayoutParams(0, Ui.dp(this, 56), 1));
         starButton = Ui.iconButton(this, "", getString(R.string.favorite));
         starButton.setOnClickListener(v -> {
@@ -141,6 +144,7 @@ public class GameActivity extends BaseActivity {
         gearButton.setOnClickListener(v -> openScreen(GameSettingsActivity.class));
         Button cap = Ui.iconButton(this, "🖼", getString(R.string.cover_choose));
         cap.setOnClickListener(v -> openScreen(CoverActivity.class));
+        if (!installed()) cap.setVisibility(View.GONE);
         Button trashButton = Ui.iconButton(this, "🗑", getString(R.string.delete));
         trashButton.setOnClickListener(v -> showTrashMenu());
         for (Button bt : new Button[]{starButton, gearButton, cap, trashButton}) {
@@ -154,6 +158,46 @@ public class GameActivity extends BaseActivity {
         details.setOrientation(LinearLayout.VERTICAL);
         details.setPadding(p, 0, p, p * 2);
         col.addView(details);
+    }
+
+    private boolean installed() { return game.file.isFile(); }
+
+    private void updatePlayButton() {
+        play.setText(installed() ? getString(R.string.play_button)
+                : getString(R.string.fp_install, formatSize(entry != null ? entry.size : 0)));
+    }
+
+    /** Store game: downloads the zip (progress on the button) and reopens the page installed. */
+    private void install() {
+        if (entry == null) return;
+        if (Flashpoint.downloading()) {
+            Toast.makeText(this, R.string.fp_one_at_a_time, Toast.LENGTH_LONG).show();
+            return;
+        }
+        play.setEnabled(false);
+        play.setText(getString(R.string.fp_downloading, 0));
+        final Flashpoint.Entry e = entry;
+        new Thread(() -> {
+            String error = null;
+            try {
+                Flashpoint.install(this, e, (done, total) -> runOnUiThread(() ->
+                        play.setText(getString(R.string.fp_downloading, (int) (done * 100 / Math.max(1, total))))));
+            } catch (Exception ex) {
+                error = ex.getMessage();
+            }
+            final String er = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                play.setEnabled(true);
+                if (er == null) {
+                    Toast.makeText(this, R.string.fp_installed, Toast.LENGTH_SHORT).show();
+                    recreate();
+                } else {
+                    updatePlayButton();
+                    Toast.makeText(this, getString(R.string.error_generic, er), Toast.LENGTH_LONG).show();
+                }
+            });
+        }).start();
     }
 
     private void updateStar() {
@@ -191,7 +235,7 @@ public class GameActivity extends BaseActivity {
         scroller.addView(chips);
         details.addView(scroller);
 
-        String about = Controls.optString(info.cfg, "description", "descricao").trim();
+        String about = entry != null ? entry.description.trim() : Controls.optString(info.cfg, "description", "descricao").trim();
         if (!about.isEmpty()) {
             details.addView(Ui.sectionView(this, getString(R.string.about)));
             final TextView t = Ui.textView(this, about, 15, Ui.TEXT);
@@ -213,18 +257,31 @@ public class GameActivity extends BaseActivity {
 
         details.addView(Ui.sectionView(this, getString(R.string.details)));
         List<String[]> l = new ArrayList<>();
-        String author = info.cfg.has("developer") ? info.cfg.optString("developer") : Controls.optString(info.cfg, "author", "autor");
+        String author = entry != null ? entry.developer
+                : info.cfg.has("developer") ? info.cfg.optString("developer") : Controls.optString(info.cfg, "author", "autor");
         if (!author.isEmpty()) l.add(new String[]{getString(R.string.developer), author});
+        if (entry != null) {
+            if (!entry.publisher.isEmpty()) l.add(new String[]{getString(R.string.publisher), entry.publisher});
+            if (!entry.date.isEmpty()) l.add(new String[]{getString(R.string.release_date), entry.date});
+            if (!entry.series.isEmpty()) l.add(new String[]{getString(R.string.series), entry.series});
+            if (!entry.language.isEmpty()) l.add(new String[]{getString(R.string.language), entry.language});
+            if (!entry.status.isEmpty() && !entry.status.equals("Playable")) l.add(new String[]{getString(R.string.status), entry.status});
+            l.add(new String[]{getString(R.string.source), getString(R.string.fp_source)});
+        }
         long time = Prefs.playTime(this, game.gameKey);
         l.add(new String[]{getString(R.string.play_time), time < 60_000 ? getString(time == 0 ? R.string.never_played : R.string.under_a_minute) : formatDuration(this, time)});
         long lastPlayedAt = Prefs.lastPlayed(this, game.gameKey);
         DateFormat df = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault());
         if (lastPlayedAt > 0) l.add(new String[]{getString(R.string.last_played), df.format(new Date(lastPlayedAt))});
-        l.add(new String[]{getString(R.string.size), formatSize(game.file.length()) + (info.fileCount > 1 ? " · " + getString(R.string.n_files, info.fileCount) : "")});
-        l.add(new String[]{getString(R.string.modified), df.format(new Date(game.file.lastModified()))});
+        if (installed()) {
+            l.add(new String[]{getString(R.string.size), formatSize(game.file.length()) + (info.fileCount > 1 ? " · " + getString(R.string.n_files, info.fileCount) : "")});
+            l.add(new String[]{getString(R.string.modified), df.format(new Date(game.file.lastModified()))});
+        } else if (entry != null) {
+            l.add(new String[]{getString(R.string.download_size), formatSize(entry.size)});
+        }
         File sv = Prefs.saveFile(this, game.file.getPath(), game.name, game.gameKey);
         l.add(new String[]{getString(R.string.save_heading), sv.isFile() ? formatSize(sv.length()) + " · " + sv.getPath() : getString(R.string.save_not_created)});
-        l.add(new String[]{getString(R.string.file), game.file.getPath()});
+        if (installed()) l.add(new String[]{getString(R.string.file), game.file.getPath()});
         l.add(new String[]{getString(R.string.identity), game.gameKey});
         LinearLayout table = new LinearLayout(this);
         table.setOrientation(LinearLayout.VERTICAL);
@@ -300,8 +357,18 @@ public class GameActivity extends BaseActivity {
         List<String> op = new ArrayList<>();
         op.add(getString(R.string.delete_save));
         if (game.loose) op.add(getString(R.string.remove_from_library));
+        if (entry != null && installed()) op.add(getString(R.string.uninstall));
         Ui.dialog(this).setTitle(game.title).setItems(op.toArray(new String[0]), (d, w) -> {
             if (w == 0) deleteSave(this, game, () -> { if (info != null) renderDetails(); });
+            else if (entry != null) {
+                Ui.dialog(this).setTitle(R.string.uninstall_q).setMessage(getString(R.string.uninstall_msg, formatSize(game.file.length())))
+                        .setPositiveButton(R.string.uninstall, (x, y) -> {
+                            Flashpoint.uninstall(this, entry.id);
+                            Toast.makeText(this, R.string.uninstalled, Toast.LENGTH_SHORT).show();
+                            recreate();
+                        })
+                        .setNegativeButton(R.string.cancel, null).show();
+            }
             else {
                 List<String> looseList = Prefs.looseGames(this);
                 looseList.remove(game.file.getPath());
