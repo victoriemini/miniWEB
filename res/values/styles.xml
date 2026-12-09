@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema escuro das telas do app (o player usa tela cheia própria). -->
+    <style name="Tema" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#F28C28</item>
+        <item name="android:colorPrimary">#15131F</item>
+        <item name="android:colorPrimaryDark">#15131F</item>
+        <item name="android:windowBackground">#15131F</item>
+        <item name="android:statusBarColor">#15131F</item>
+        <item name="android:navigationBarColor">#15131F</item>
+    </style>
+</resources>

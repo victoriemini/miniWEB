@@ -1,0 +1,13 @@
+# saída do build.sh
+/build/
+*.apk
+*.ap_
+*.dex
+# chaves de assinatura: NUNCA no repositório
+*.jks
+*.keystore
+*.p12
+keystore.properties
+# sistema
+.DS_Store
+._*

@@ -1,0 +1,23 @@
+# Plataforma Web para o Cocoon (Custom players → importar este arquivo).
+# Jogos web empacotados em .web (um .zip com o index.html do jogo), abertos pelo app miniWEB.
+# Ver WORK/miniLAB/miniweb/README.md.
+name: 'Web'
+description: 'Jogos web (HTML5) offline em arquivos .web, abertos pelo player miniWEB.'
+regex: '^(?!(?:\._|\.)).*\.(?:web)$'
+folders: [web, Web, WEB]
+
+cocoon:
+  icon: flash
+  folder: dawn
+
+players:
+  - name: 'miniWEB'
+    id: web.br.minilab.miniweb
+    regex: '^(.*)\.(?:web)$'
+    am: |-
+      -n br.minilab.miniweb/.PlayerActivity
+      -a android.intent.action.VIEW
+      -d {file.uri}
+      -e path {file.path}
+      --activity-clear-task
+      --activity-clear-top
