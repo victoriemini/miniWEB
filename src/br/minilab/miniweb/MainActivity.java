@@ -47,6 +47,7 @@ public class MainActivity extends Base {
     private EditText busca;
     private Adaptador adaptador;
     private int carga = 0;
+    private TextView dicas;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -129,6 +130,17 @@ public class MainActivity extends Base {
         lpm.setMargins(0, 0, Ui.dp(this, 20), Ui.dp(this, 20));
         tela.addView(mais, lpm);
 
+        dicas = Ui.texto(this, "", 13, Ui.TEXTO2);
+        dicas.setText(dicasDoControle());
+        dicas.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        android.graphics.drawable.GradientDrawable fd = new android.graphics.drawable.GradientDrawable();
+        fd.setColor(Ui.SUPERFICIE);
+        fd.setCornerRadius(Ui.dp(this, 20));
+        dicas.setBackground(fd);
+        FrameLayout.LayoutParams lpd = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
+        lpd.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 96), Ui.dp(this, 32));
+        tela.addView(dicas, lpd);
+
         setContentView(tela);
         grade.requestFocus();   // começa nos jogos, não na busca (que abriria o teclado)
         if (!abriuAntes) abertura(tela);
@@ -192,6 +204,7 @@ public class MainActivity extends Base {
         super.onResume();
         if (grade == null) return;
         aviso.setVisibility(Prefs.podeLerArquivos() ? View.GONE : View.VISIBLE);
+        dicas.setVisibility(temControle() ? View.VISIBLE : View.GONE);
         capas.evictAll();   // a capa pode ter mudado (Escolher capa, foto da tela)
         carregar();
     }
@@ -239,7 +252,74 @@ public class MainActivity extends Base {
         Prefs.marcarJogado(this, j.arquivo.getPath());
         Intent i = new Intent(this, PlayerActivity.class);
         i.putExtra("path", j.arquivo.getPath());
+        i.putExtra("daBiblioteca", true);
         startActivity(i);
+    }
+
+    // ---------------------------------------------------------------- controle
+
+    /** Há um controle (ou os botões de um portátil) ligado? */
+    private static boolean temControle() {
+        for (int id : android.view.InputDevice.getDeviceIds()) {
+            android.view.InputDevice d = android.view.InputDevice.getDevice(id);
+            if (d == null || d.isVirtual()) continue;
+            int s = d.getSources();
+            if ((s & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+                    || (s & android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK) return true;
+        }
+        return false;
+    }
+
+    private CharSequence dicasDoControle() {
+        String[][] d = {{"A", "Jogar"}, {"Y", "Opções"}, {"X", "Buscar"}, {"L/R", "Página"}, {"Start", "Configurações"}};
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        for (String[] par : d) {
+            if (sb.length() > 0) sb.append("    ");
+            int i = sb.length();
+            sb.append(par[0]);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(Ui.DESTAQUE), i, sb.length(), 0);
+            sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), i, sb.length(), 0);
+            sb.append(" ").append(par[1]);
+        }
+        return sb;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        boolean atalho = k == android.view.KeyEvent.KEYCODE_BUTTON_Y || k == android.view.KeyEvent.KEYCODE_BUTTON_X
+                || k == android.view.KeyEvent.KEYCODE_BUTTON_START || k == android.view.KeyEvent.KEYCODE_BUTTON_SELECT
+                || k == android.view.KeyEvent.KEYCODE_BUTTON_L1 || k == android.view.KeyEvent.KEYCODE_BUTTON_R1;
+        if (!atalho || grade == null) return super.dispatchKeyEvent(e);
+        if (e.getAction() != android.view.KeyEvent.ACTION_UP) return true;
+        int pos = grade.getSelectedItemPosition();
+        if (pos < 0) pos = grade.getFirstVisiblePosition();
+        switch (k) {
+            case android.view.KeyEvent.KEYCODE_BUTTON_Y:
+                if (pos >= 0 && pos < visiveis.size()) menuJogo(visiveis.get(pos));
+                break;
+            case android.view.KeyEvent.KEYCODE_BUTTON_X:
+                busca.requestFocus();
+                ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                        .showSoftInput(busca, 0);
+                break;
+            case android.view.KeyEvent.KEYCODE_BUTTON_START:
+                startActivity(new Intent(this, ConfigActivity.class));
+                break;
+            case android.view.KeyEvent.KEYCODE_BUTTON_SELECT:
+                escolherOrdem();
+                break;
+            default: {
+                // L1/R1: uma tela de jogos para trás/frente
+                if (visiveis.isEmpty()) break;
+                int salto = Math.max(grade.getNumColumns(), grade.getLastVisiblePosition() - grade.getFirstVisiblePosition() + 1);
+                int alvo = k == android.view.KeyEvent.KEYCODE_BUTTON_L1 ? pos - salto : pos + salto;
+                alvo = Math.max(0, Math.min(visiveis.size() - 1, alvo));
+                grade.requestFocus();
+                grade.setSelection(alvo);
+            }
+        }
+        return true;
     }
 
     // ---------------------------------------------------------------- menus

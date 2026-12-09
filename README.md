@@ -13,11 +13,12 @@
 - **Biblioteca**: pastas de jogos (com subpastas), busca, grade ou lista, ordenação.
 - **Capas**: imagem com o mesmo nome do jogo, imagens de dentro do jogo (é possível escolher qual), ícones padrão dos motores e foto automática da tela.
 - **Adicionar por URL**: a partir da página do jogo (ex.: itch.io), o app acha o jogo, grava os arquivos enquanto você joga um pouco, completa o que faltar e gera o `.web`. Dá também para compartilhar o link do navegador para o miniWEB.
-- **Feito para controle**: D-pad e botão A navegam por tudo; títulos compridos correm como letreiro.
+- **Feito para controle**: D-pad e botão A navegam por tudo; títulos compridos correm como letreiro. Na biblioteca: **Y** opções do jogo, **X** buscar, **L/R** página, **Select** ordenar, **Start** configurações (com barra de dicas quando há controle).
+- **Menu de pausa** (Voltar durante o jogo): continuar, salvar agora, usar a tela atual como capa, recarregar, sair. O jogo fica pausado enquanto o menu está aberto.
 - **Configurações em páginas**: Pastas de jogos, Controles, Saves, Configurações avançadas (caminhos personalizados, cache de capas, backup) e Sobre.
 - **Backup**: exporta e importa configurações, perfis, ajustes por jogo, capas escolhidas e saves da pasta de dados (`/sdcard/miniWEB-backup`). O assistente oferece restaurar ao reinstalar.
 - **Por jogo** (segurar o jogo na biblioteca): perfil de controle, controle virtual, orientação, capa, apagar save.
-- **Sair**: Voltar duas vezes ou Select+Start por 1 s, sempre salvando.
+- **Sair**: pelo menu de pausa ou Select+Start por 1 s, sempre salvando. Aberto pelo Cocoon/ES-DE, o player sai também dos recentes, para o launcher não achá-lo "já aberto" na próxima vez.
 - `.gz` e `.br` servidos descomprimidos (Unity WebGL comprimido).
 
 ## Formato `.web`

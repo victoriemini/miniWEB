@@ -40,7 +40,7 @@ final class Ui {
         GradientDrawable foco = new GradientDrawable();
         foco.setColor(cor);
         foco.setCornerRadius(dp(c, raio));
-        foco.setStroke(dp(c, 3), DESTAQUE);
+        foco.setStroke(dp(c, 3), cor == DESTAQUE ? TEXTO : DESTAQUE);   // botão coral ganha borda branca
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_focused}, foco);
         s.addState(new int[]{android.R.attr.state_selected}, foco);

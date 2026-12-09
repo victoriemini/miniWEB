@@ -10,7 +10,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Log;
@@ -34,6 +33,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -100,11 +100,19 @@ public class PlayerActivity extends Activity {
     private final float[] eixos = new float[4];
     private volatile boolean conectado = false;
     private boolean avisouConexao = false;
-    private long ultimoVoltar = 0;
 
     // saída
     private boolean saindo = false;
-    private final Runnable sairAgora = this::finish;
+    private boolean daBiblioteca = false;     // aberto pela biblioteca (senão: Cocoon, ES-DE, gerenciador de arquivos)
+    private final Runnable sairAgora = this::fechar;
+    private final Runnable avisoSalvando = () -> Toast.makeText(this, "Salvando…", Toast.LENGTH_SHORT).show();
+
+    // menu de pausa
+    private FrameLayout menu;
+    private TextView menuTitulo;
+    private Button menuPrimeiro;
+    private boolean pausado = false;
+    private android.graphics.Bitmap fotoPausa;
     private final Runnable selectStart = () -> {
         if (btnTecla[8] > 0 && btnTecla[9] > 0) sair();
     };
@@ -147,6 +155,8 @@ public class PlayerActivity extends Activity {
         avisoBotao.setVisibility(View.GONE);
         aviso.addView(avisoBotao);
         tela.addView(aviso, new FrameLayout.LayoutParams(-1, -1));
+        menu = construirMenu();
+        tela.addView(menu, new FrameLayout.LayoutParams(-1, -1));
         setContentView(tela);
 
         abrir(getIntent());
@@ -156,6 +166,11 @@ public class PlayerActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         exportarSave();
+        if (pausado) {
+            pausado = false;
+            menu.setVisibility(View.GONE);
+            web.onResume();
+        }
         setIntent(i);
         abrir(i);
     }
@@ -163,7 +178,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (!pausado) web.onResume();
         telaCheia();
         ui.removeCallbacks(salvarPeriodico);
         ui.postDelayed(salvarPeriodico, INTERVALO_SAVE);
@@ -215,9 +230,139 @@ public class PlayerActivity extends Activity {
             finish();
             return;
         }
-        Toast.makeText(this, "Salvando…", Toast.LENGTH_SHORT).show();
+        if (pausado) web.onResume();   // o jogo precisa responder ao pedido de save
+        ui.postDelayed(avisoSalvando, 600);   // só avisa se o save demorar
         exportarSave();
         ui.postDelayed(sairAgora, 2500);
+    }
+
+    /**
+     * Fecha o player. Aberto de fora (Cocoon, ES-DE), também sai da lista de recentes: assim o launcher
+     * não encontra o miniWEB "já aberto" e não pergunta se deve fechá-lo na próxima vez.
+     */
+    private void fechar() {
+        ui.removeCallbacks(avisoSalvando);
+        if (daBiblioteca) finish();
+        else finishAndRemoveTask();
+    }
+
+    // ---------------------------------------------------------------- menu de pausa
+
+    private FrameLayout construirMenu() {
+        FrameLayout m = new FrameLayout(this);
+        m.setBackgroundColor(Color.argb(215, 12, 10, 20));
+        m.setClickable(true);
+        m.setVisibility(View.GONE);
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 20);
+        caixa.setPadding(p, p, p, p);
+        android.graphics.drawable.GradientDrawable fundo = new android.graphics.drawable.GradientDrawable();
+        fundo.setColor(Ui.FUNDO);
+        fundo.setCornerRadius(Ui.dp(this, 20));
+        caixa.setBackground(fundo);
+        TextView pausa = Ui.texto(this, "PAUSA", 13, Ui.DESTAQUE);
+        pausa.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        pausa.setLetterSpacing(0.12f);
+        caixa.addView(pausa);
+        menuTitulo = Ui.titulo(this, "");
+        menuTitulo.setSingleLine(true);
+        menuTitulo.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        menuTitulo.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
+        caixa.addView(menuTitulo);
+        menuPrimeiro = item(caixa, "Continuar", true, this::fecharMenu);
+        item(caixa, "Salvar agora", false, () -> {
+            exportarSave();
+            Toast.makeText(this, "Jogo salvo", Toast.LENGTH_SHORT).show();
+        });
+        item(caixa, "Usar esta tela como capa", false, this::usarFotoComoCapa);
+        item(caixa, "Recarregar o jogo", false, () -> {
+            exportarSave();
+            fecharMenu();
+            ui.postDelayed(() -> { if (web != null) web.reload(); }, 600);
+        });
+        item(caixa, "Sair", false, this::sair);
+        TextView dica = Ui.texto(this, "Voltar ou B: continuar o jogo", 12, Ui.TEXTO2);
+        dica.setGravity(Gravity.CENTER);
+        dica.setPadding(0, Ui.dp(this, 10), 0, 0);
+        caixa.addView(dica);
+        ScrollView rolagem = new ScrollView(this);
+        rolagem.setFocusable(false);
+        rolagem.addView(caixa);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.dp(this, 340), -2, Gravity.CENTER);
+        m.addView(rolagem, lp);
+        return m;
+    }
+
+    private Button item(LinearLayout caixa, String texto, boolean principal, Runnable acao) {
+        Button b = Ui.botao(this, texto, principal);
+        b.setOnClickListener(v -> acao.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 8);
+        caixa.addView(b, lp);
+        return b;
+    }
+
+    /** Fotografa a tela (para "Usar como capa"), solta os botões do jogo e mostra o menu. */
+    private void abrirMenu() {
+        if (pausado || saindo) return;
+        if (!jogoRodando) {
+            sair();
+            return;
+        }
+        pausado = true;
+        java.util.Arrays.fill(btnTecla, 0f);
+        java.util.Arrays.fill(btnEixo, 0f);
+        java.util.Arrays.fill(eixos, 0f);
+        fotoPausa = null;
+        Runnable mostrar = () -> {
+            if (!pausado) return;
+            menuTitulo.setText(nomeJogo == null ? "" : nomeJogo);
+            menu.setVisibility(View.VISIBLE);
+            menu.setAlpha(0f);
+            menu.animate().alpha(1f).setDuration(120).start();
+            web.onPause();
+            menuPrimeiro.requestFocus();
+        };
+        View d = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 26 && d.getWidth() > 0 && d.getHeight() > 0) {
+            final android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(d.getWidth(), d.getHeight(),
+                    android.graphics.Bitmap.Config.ARGB_8888);
+            try {
+                android.view.PixelCopy.request(getWindow(), bm, r -> {
+                    if (r == android.view.PixelCopy.SUCCESS) fotoPausa = bm;
+                    mostrar.run();
+                }, ui);
+                return;
+            } catch (Exception e) {
+                Log.w(TAG, "pausa: foto falhou", e);
+            }
+        }
+        mostrar.run();
+    }
+
+    private void fecharMenu() {
+        if (!pausado) return;
+        pausado = false;
+        menu.setVisibility(View.GONE);
+        web.onResume();
+        web.requestFocus();
+        telaCheia();
+    }
+
+    private void usarFotoComoCapa() {
+        final android.graphics.Bitmap bm = fotoPausa;
+        if (bm == null) {
+            Toast.makeText(this, "Não consegui fotografar esta tela", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String nome = nomeJogo, caminho = caminhoJogo;
+        new Thread(() -> {
+            boolean ok = guardarFoto(bm, Biblioteca.capaEscolhida(this, nome), 512, false);
+            if (ok && caminho != null) Biblioteca.esquecerCapa(this, new File(caminho));
+            ui.post(() -> Toast.makeText(this, ok ? "Capa atualizada" : "A tela está vazia; tente em outro momento",
+                    Toast.LENGTH_SHORT).show());
+        }).start();
     }
 
     // ---------------------------------------------------------------- abrir o .web
@@ -235,6 +380,7 @@ public class PlayerActivity extends Activity {
         if (i != null) {
             p = i.getStringExtra("path");
             if (p == null) p = i.getStringExtra("ROM");
+            daBiblioteca = i.getBooleanExtra("daBiblioteca", false);
         }
         if (uri == null && p == null) {
             startActivity(new Intent(this, MainActivity.class));
@@ -713,7 +859,8 @@ public class PlayerActivity extends Activity {
             + "var ls={};try{Object.keys(localStorage).sort().forEach(function(k){ls[k]=localStorage.getItem(k);});}catch(e){}"
             + "E.nomes().then(function(l){l.sort();return Promise.all(l.map(function(n){return dump(n).catch(function(e){console.log('miniweb: idb '+n+' '+e);return null;});}));})"
             + ".then(function(dbs){dbs=dbs.filter(Boolean);"
-            + "if(!Object.keys(ls).length&&!dbs.length){N.writeSave('');return;}"
+            + "var reais=Object.keys(ls).filter(function(k){return !/^GDJS-internal-player-uuid$/.test(k);});"
+            + "if(!reais.length&&!dbs.length){N.writeSave('');return;}"
             + "N.writeSave(JSON.stringify({miniweb:1,ls:ls,idb:dbs}));})"
             + ".catch(function(e){console.log('miniweb: export '+e);N.writeSave('');});};";
 
@@ -757,15 +904,15 @@ public class PlayerActivity extends Activity {
                     Log.d(TAG, "foto: falhou (" + r + ")");
                     return;
                 }
-                new Thread(() -> guardarFoto(bm, nome)).start();
+                new Thread(() -> guardarFoto(bm, Biblioteca.fotoDaTela(this, nome), 640, true)).start();
             }, ui);
         } catch (Exception e) {
             Log.w(TAG, "foto: erro", e);
         }
     }
 
-    /** Corta as bordas pretas (jogo com tarja) e grava, se a imagem não for lisa. */
-    private void guardarFoto(android.graphics.Bitmap bm, String nome) {
+    /** Corta as bordas pretas (jogo com tarja) e grava; com {@code exigirDetalhe}, recusa imagem lisa. */
+    private boolean guardarFoto(android.graphics.Bitmap bm, File destino, int lado, boolean exigirDetalhe) {
         int w = bm.getWidth(), h = bm.getHeight();
         int[] px = new int[w * h];
         bm.getPixels(px, 0, w, 0, 0, w, h);
@@ -784,22 +931,23 @@ public class PlayerActivity extends Activity {
         }
         if (x1 - x0 < w / 5 || y1 - y0 < h / 5) {
             Log.d(TAG, "foto: tela vazia/preta, ignorada");
-            return;
+            return false;
         }
         // imagem lisa (uma cor só) não serve de capa
         int ref = px[((y0 + y1) / 2) * w + (x0 + x1) / 2], diferentes = 0;
         for (int i = 0; i < px.length; i += 97) if (Math.abs((px[i] & 0xff) - (ref & 0xff)) > 24) diferentes++;
-        if (diferentes < px.length / 97 / 20) {
+        if (exigirDetalhe && diferentes < px.length / 97 / 20) {
             Log.d(TAG, "foto: tela lisa, ignorada");
-            return;
+            return false;
         }
         try {
             android.graphics.Bitmap corte = android.graphics.Bitmap.createBitmap(bm, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-            File f = Biblioteca.fotoDaTela(this, nome);
-            Biblioteca.gravarPng(corte, f, 640);
-            Log.d(TAG, "foto: gravada " + f);
+            Biblioteca.gravarPng(corte, destino, lado);
+            Log.d(TAG, "foto: gravada " + destino);
+            return true;
         } catch (Exception e) {
             Log.w(TAG, "foto: falha ao gravar", e);
+            return false;
         }
     }
 
@@ -955,15 +1103,19 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int c = e.getKeyCode();
+        if (pausado) {
+            // menu aberto: o controle navega no menu; B e Voltar retomam o jogo
+            if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_BUTTON_B || c == KeyEvent.KEYCODE_BUTTON_START) {
+                if (e.getAction() == KeyEvent.ACTION_UP && !saindo) fecharMenu();
+                return true;
+            }
+            if (c == KeyEvent.KEYCODE_BUTTON_A && getCurrentFocus() == null) menuPrimeiro.requestFocus();
+            return super.dispatchKeyEvent(e);
+        }
         if (c == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                long agora = SystemClock.uptimeMillis();
-                if (agora - ultimoVoltar < 2000 || !jogoRodando) {
-                    sair();
-                } else {
-                    ultimoVoltar = agora;
-                    Toast.makeText(this, "Aperte voltar de novo para sair", Toast.LENGTH_SHORT).show();
-                }
+                if (jogoRodando) abrirMenu();
+                else sair();
             }
             return true;
         }
@@ -1002,6 +1154,7 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         int s = e.getSource();
+        if (pausado) return super.dispatchGenericMotionEvent(e);   // o Android vira analógico/HAT em setas do menu
         if (zip != null && ((s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 || (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)
                 && e.getAction() == MotionEvent.ACTION_MOVE) {
