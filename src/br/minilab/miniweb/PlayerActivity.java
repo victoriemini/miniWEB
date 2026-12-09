@@ -170,6 +170,7 @@ public class PlayerActivity extends Activity {
             pausado = false;
             menu.setVisibility(View.GONE);
             web.onResume();
+            web.evaluateJavascript("window.__miniwebResume&&window.__miniwebResume()", null);
         }
         setIntent(i);
         abrir(i);
@@ -227,10 +228,10 @@ public class PlayerActivity extends Activity {
         if (saindo) return;
         saindo = true;
         if (!jogoRodando) {
-            finish();
+            fechar();
             return;
         }
-        if (pausado) web.onResume();   // o jogo precisa responder ao pedido de save
+        if (pausado) web.onResume();   // a WebView precisa rodar JS para responder ao pedido de save
         ui.postDelayed(avisoSalvando, 600);   // só avisa se o save demorar
         exportarSave();
         ui.postDelayed(sairAgora, 2500);
@@ -321,6 +322,7 @@ public class PlayerActivity extends Activity {
             menu.setVisibility(View.VISIBLE);
             menu.setAlpha(0f);
             menu.animate().alpha(1f).setDuration(120).start();
+            web.evaluateJavascript("window.__miniwebPause&&window.__miniwebPause()", null);
             web.onPause();
             menuPrimeiro.requestFocus();
         };
@@ -346,6 +348,7 @@ public class PlayerActivity extends Activity {
         pausado = false;
         menu.setVisibility(View.GONE);
         web.onResume();
+        web.evaluateJavascript("window.__miniwebResume&&window.__miniwebResume()", null);
         web.requestFocus();
         telaCheia();
     }
@@ -794,13 +797,38 @@ public class PlayerActivity extends Activity {
     private static final Pattern HEAD = Pattern.compile("<head[^>]*>", Pattern.CASE_INSENSITIVE);
 
     private String injetar(String html) {
-        String tag = "<script>" + JS_COMUM + SHIM + JS_EXPORT + "</script>";
+        String tag = "<script>" + JS_COMUM + SHIM + JS_PAUSA + JS_EXPORT + "</script>";
         Matcher m = HEAD.matcher(html);
         if (m.find()) return html.substring(0, m.end()) + tag + html.substring(m.end());
         return tag + html;
     }
 
     /** Troca navigator.getGamepads por um controle alimentado pelo app (botões do portátil). */
+    /**
+     * Pausa de verdade para o menu: suspende todo AudioContext (WebAudio, usado por quase todo motor),
+     * pausa &lt;audio&gt;/&lt;video&gt; (inclusive os criados com new Audio()) e segura o requestAnimationFrame,
+     * que move o laço da maioria dos jogos. Na volta, tudo retoma de onde parou.
+     */
+    private static final String JS_PAUSA =
+            "(function(){if(window.__miniwebPause)return;var ctxs=[],midias=new Set(),parado=false,fila=[];"
+            + "['AudioContext','webkitAudioContext'].forEach(function(n){var O=window[n];if(!O)return;"
+            + "var W=function(a,b){var c=arguments.length?new O(a,b):new O();ctxs.push(c);"
+            + "if(parado&&c.suspend)c.suspend();return c;};W.prototype=O.prototype;"
+            + "try{Object.setPrototypeOf(W,O);}catch(e){}window[n]=W;});"
+            + "if(window.HTMLMediaElement){var play=HTMLMediaElement.prototype.play;"
+            + "HTMLMediaElement.prototype.play=function(){midias.add(this);if(parado){this.__mw=1;return Promise.resolve();}"
+            + "return play.apply(this,arguments);};}"
+            + "var raf=window.requestAnimationFrame&&window.requestAnimationFrame.bind(window);"
+            + "if(raf)window.requestAnimationFrame=function(cb){return raf(function(t){if(parado)fila.push(cb);else cb(t);});};"
+            + "window.__miniwebPause=function(){if(parado)return;parado=true;"
+            + "ctxs.forEach(function(c){if(c.state==='running'){c.__mw=1;c.suspend();}});"
+            + "document.querySelectorAll('audio,video').forEach(function(m){midias.add(m);});"
+            + "midias.forEach(function(m){if(!m.paused){m.__mw=1;m.pause();}});};"
+            + "window.__miniwebResume=function(){if(!parado)return;parado=false;"
+            + "ctxs.forEach(function(c){if(c.__mw){c.__mw=0;c.resume();}});"
+            + "midias.forEach(function(m){if(m.__mw){m.__mw=0;var p=m.play();if(p&&p.catch)p.catch(function(){});}});"
+            + "var f=fila;fila=[];f.forEach(function(cb){raf(cb);});};})();";
+
     private static final String SHIM =
             "(function(){if(window.__miniweb)return;window.__miniweb=1;var N=window.MiniWebPad;if(!N)return;"
             + "var orig=navigator.getGamepads?navigator.getGamepads.bind(navigator):null;"

@@ -14,7 +14,7 @@
 - **Capas**: imagem com o mesmo nome do jogo, imagens de dentro do jogo (é possível escolher qual), ícones padrão dos motores e foto automática da tela.
 - **Adicionar por URL**: a partir da página do jogo (ex.: itch.io), o app acha o jogo, grava os arquivos enquanto você joga um pouco, completa o que faltar e gera o `.web`. Dá também para compartilhar o link do navegador para o miniWEB.
 - **Feito para controle**: D-pad e botão A navegam por tudo; títulos compridos correm como letreiro. Na biblioteca: **Y** opções do jogo, **X** buscar, **L/R** página, **Select** ordenar, **Start** configurações (com barra de dicas quando há controle).
-- **Menu de pausa** (Voltar durante o jogo): continuar, salvar agora, usar a tela atual como capa, recarregar, sair. O jogo fica pausado enquanto o menu está aberto.
+- **Menu de pausa** (Voltar durante o jogo): continuar, salvar agora, usar a tela atual como capa, recarregar, sair. Enquanto o menu está aberto, o jogo pausa de verdade: o áudio (WebAudio e `<audio>`) é suspenso e o `requestAnimationFrame` é segurado.
 - **Configurações em páginas**: Pastas de jogos, Controles, Saves, Configurações avançadas (caminhos personalizados, cache de capas, backup) e Sobre.
 - **Backup**: exporta e importa configurações, perfis, ajustes por jogo, capas escolhidas e saves da pasta de dados (`/sdcard/miniWEB-backup`). O assistente oferece restaurar ao reinstalar.
 - **Por jogo** (segurar o jogo na biblioteca): perfil de controle, controle virtual, orientação, capa, apagar save.
@@ -57,7 +57,7 @@ Certificado oficial (SHA-256): `8e:cf:f9:b7:6e:06:da:74:ac:dc:b5:f4:b6:09:ea:41:
 
 ## Ferramentas
 - `tools/baixar_web.py <url> <pasta> --web Jogo.web`: baixa um jogo publicado (endereço do iframe) e gera o `.web`.
-- `tools/teste/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede e teclas (`adb logcat | grep TESTE`).
+- `tools/teste/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede, pausa (quadros/s e estado do áudio) e teclas (`adb logcat | grep TESTE`).
 
 ## Licença
 MIT (veja `LICENSE`). Inclui o decodificador Brotli do Google (MIT, `LICENSE-brotli.txt`) e ícones Material Icons do Google (Apache 2.0). O ícone do app (`docs/icone.svg`) faz parte do projeto, sob a mesma licença MIT. Os jogos pertencem aos seus autores: use cópias offline só para uso pessoal.

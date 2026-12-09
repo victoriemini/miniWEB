@@ -14,4 +14,4 @@ r.onsuccess=function(){var db=r.result;var tx=db.transaction(['arq','pessoas'],'
   a.put({timestamp:new Date(),mode:33206,contents:c,obj:{__mw:'x'}},'/save/slot1');
   var cnt=tx.objectStore('pessoas').count();cnt.onsuccess=function(){log('pessoas antes='+cnt.result);tx.objectStore('pessoas').add({nome:'p'+n});};};
  tx.oncomplete=function(){log('gravado n='+(n+1));};};
-fetch("https://example.com/").then(function(r){log("rede externa: ABERTA "+r.status)}).catch(function(e){log("rede externa: bloqueada")});document.addEventListener("keydown",function(e){log("tecla "+e.key)});</script></body></html>
+fetch("https://example.com/").then(function(r){log("rede externa: ABERTA "+r.status)}).catch(function(e){log("rede externa: bloqueada")});document.addEventListener("keydown",function(e){log("tecla "+e.key)});var fr=0,ac=new AudioContext(),osc=ac.createOscillator(),gn=ac.createGain();gn.gain.value=0.0001;osc.connect(gn);gn.connect(ac.destination);osc.start();(function q(){fr++;requestAnimationFrame(q);})();setInterval(function(){log("quadros/s="+fr+" audio="+ac.state);fr=0;},1000);</script></body></html>
