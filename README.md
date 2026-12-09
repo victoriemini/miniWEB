@@ -10,17 +10,18 @@
 - **Abre pelo launcher**: intent `VIEW` com `content://` ou o caminho do arquivo (`-e path`).
 - **Controle**: os botões e analógicos do aparelho viram um controle na API Gamepad do navegador (mapeamento padrão Xbox). Perfis de teclado servem para jogos que só usam teclado (o direcional também vale quando chega como eixo).
 - **Jogos Flash (`.swf`)**: rodam no Ruffle, embutido no APK. Arquivos ao lado do `.swf` (outros `.swf`, `.xml`, sons) são servidos também, para jogos de vários arquivos. Teclas padrão: direcional = setas, B = espaço, X = Z, Y = X, Start = Enter, L1 = Shift, R1 = Ctrl. Um `.web` sem `index.html` e com um `.swf` dentro também abre no Ruffle.
-- **Cursor no analógico**: em jogos de mouse (quase todo jogo Flash), o analógico move um cursor; A (se o perfil não usar o A) ou R2 clica. Ligado sozinho nos jogos Flash; dá para ligar em qualquer jogo nas configurações do jogo.
+- **Cursor no analógico**: em jogos de mouse (quase todo jogo Flash), o analógico move um cursor; A (se o perfil não usar o A) ou R2 clica. Ligado sozinho nos jogos Flash; dá para ligar em qualquer jogo nas configurações do jogo. O teclado virtual do Ruffle fica desligado (o clique do cursor o abria e ele tomava o direcional).
 - **Identidade do jogo**: save, configurações, capa e "jogado em" ficam guardados por uma chave do conteúdo do jogo (ou pelo `id` do `miniweb.json`), não pelo nome: renomear ou mover o arquivo não perde nada. Dados das versões até a 0.8 (guardados pelo nome) são migrados sozinhos.
 - **Saves em arquivo**: `localStorage` e IndexedDB do jogo (e os SharedObjects do Flash) são exportados para um `.sav.json` ao sair, ao pausar e a cada minuto. Eles são restaurados ao abrir, então dá para sincronizar (Syncthing) e reinstalar sem perder o progresso.
-- **Biblioteca**: pastas de jogos (com subpastas), busca, grade ou lista, ordenação.
+- **Biblioteca**: abas **Descobrir** (continuar jogando, favoritos, mais jogados, adicionados recentemente), **Todos**, **Favoritos**, **Flash** e **HTML5**; busca, grade ou lista, ordenação; menu lateral (configurações, pastas, controles, saves, baixar por URL, ajuda, sobre). Pastas de jogos com subpastas.
+- **Página do jogo**: capa em destaque, Jogar, favorito, configurações, capa e lixeira; compatibilidade (Flash/HTML5 e motor detectado, cursor, teclado, controle); "Sobre" (campo `descricao` do `miniweb.json`) e informações: tempo de jogo, último acesso, tamanho, save, arquivo.
 - **Capas**: imagem com o mesmo nome do jogo, imagens de dentro do jogo (é possível escolher qual), ícones padrão dos motores e foto automática da tela.
 - **Adicionar por URL**: a partir da página do jogo (ex.: itch.io), o app acha o jogo, grava os arquivos enquanto você joga um pouco, completa o que faltar e gera o `.web`. Dá também para compartilhar o link do navegador para o miniWEB.
-- **Feito para controle**: D-pad e botão A navegam por tudo; títulos compridos correm como letreiro. Na biblioteca: **Y** opções do jogo, **X** buscar, **L/R** página, **Select** ordenar, **Start** configurações (com barra de dicas quando há controle).
+- **Feito para controle**: D-pad e botão A navegam por tudo; títulos compridos correm como letreiro. Na biblioteca: **A** abre a página do jogo (lá, A de novo joga), **Y** opções rápidas, **X** buscar, **L/R** troca de aba, **Select** ordenar e exibir, **Start** configurações (com barra de dicas quando há controle).
 - **Menu de pausa** (Voltar durante o jogo): continuar, salvar agora, usar a tela atual como capa, recarregar, sair. Enquanto o menu está aberto, o jogo pausa de verdade: o áudio (WebAudio e `<audio>`) é suspenso e o `requestAnimationFrame` é segurado.
 - **Configurações em páginas**: Pastas de jogos, Controles, Saves, Configurações avançadas (caminhos personalizados, cache de capas, backup) e Sobre.
 - **Backup**: exporta e importa configurações, perfis, ajustes por jogo, capas escolhidas e saves da pasta de dados (`/sdcard/miniWEB-backup`). O assistente oferece restaurar ao reinstalar.
-- **Por jogo** (segurar o jogo na biblioteca): perfil de controle, controle virtual, orientação, capa, apagar save.
+- **Por jogo** (página do jogo, ou segurar/Y na biblioteca): favorito, perfil de controle, controle virtual, cursor, orientação, capa, apagar save. O tempo de jogo é contado só com o jogo aberto e fora do menu de pausa.
 - **Sair**: pelo menu de pausa ou Select+Start por 1 s, sempre salvando. Aberto pelo Cocoon/ES-DE, o player sai também dos recentes, para o launcher não achá-lo "já aberto" na próxima vez.
 - `.gz` e `.br` servidos descomprimidos (Unity WebGL comprimido).
 
@@ -28,7 +29,7 @@
 Um `.zip` renomeado. O player usa o `index.html` mais raso. Opcionalmente, um `miniweb.json` ao lado dele:
 
 ```json
-{"id": "itch:123456", "gamepad": true, "cursor": false, "orientacao": "paisagem", "capa": "capa.png", "teclado": {"A": "Space", "DPAD_UP": "ArrowUp"}}
+{"id": "itch:123456", "descricao": "Texto da página do jogo", "autor": "Estúdio", "gamepad": true, "cursor": false, "orientacao": "paisagem", "capa": "capa.png", "teclado": {"A": "Space", "DPAD_UP": "ArrowUp"}}
 ```
 
 `id` (opcional, formato `fonte:id`) fixa a identidade do jogo, mesmo que o conteúdo mude numa atualização.

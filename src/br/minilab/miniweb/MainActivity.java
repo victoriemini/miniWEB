@@ -2,6 +2,7 @@ package br.minilab.miniweb;
 
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,6 +20,8 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.GridView;
+import android.widget.HorizontalScrollView;
+import android.widget.ScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -30,7 +33,10 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Biblioteca: grade de jogos, busca, modo de exibição, ordenação, + e configurações. */
+/**
+ * Biblioteca: barra do topo (menu lateral, busca, filtro, +), abas (Descobrir, Todos, Favoritos, Flash, HTML5),
+ * grade de jogos e a página de cada jogo.
+ */
 public class MainActivity extends Base {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService fila = Executors.newFixedThreadPool(2);
@@ -39,14 +45,24 @@ public class MainActivity extends Base {
     };
     private static boolean abriuAntes = false;
 
+    /** Abas: chave, nome. As lojas (Flashpoint, itch.io) entram aqui quando existirem. */
+    private static final String[][] ABAS = {{"descobrir", "Descobrir"}, {"todos", "Todos"}, {"favoritos", "Favoritos"},
+            {"flash", "Flash"}, {"html5", "HTML5"}};
+
     private List<Biblioteca.Jogo> todos = new ArrayList<>();
     private final List<Biblioteca.Jogo> visiveis = new ArrayList<>();
     private GridView grade;
-    private TextView vazio;
-    private LinearLayout aviso;
+    private ScrollView descobrir;
+    private LinearLayout linhasDescobrir;
+    private TextView vazio, titulo;
+    private LinearLayout aviso, barraAbas;
     private EditText busca;
+    private Button lupa, fecharBusca;
+    private final List<TextView> botoesAbas = new ArrayList<>();
+    private String aba;
     private Adaptador adaptador;
     private int carga = 0;
+    private boolean primeiraCarga = true;
     private TextView dicas;
 
     @Override
@@ -57,6 +73,7 @@ public class MainActivity extends Base {
             finish();
             return;
         }
+        aba = Prefs.sp(this).getString("aba", "descobrir");
         FrameLayout tela = new FrameLayout(this);
         tela.setBackgroundColor(Ui.FUNDO);
 
@@ -65,31 +82,62 @@ public class MainActivity extends Base {
         int p = Ui.dp(this, 12);
         col.setPadding(p, p, p, 0);
 
-        // barra de cima: título, busca, exibição, ordenação, configurações
+        // barra do topo: menu, título (ou busca), lupa, filtro, +
         LinearLayout barra = new LinearLayout(this);
         barra.setGravity(Gravity.CENTER_VERTICAL);
-        TextView tit = Ui.texto(this, "miniWEB", 20, Ui.DESTAQUE);
-        tit.setTypeface(Typeface.DEFAULT_BOLD);
-        tit.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 10), 0);
-        barra.addView(tit);
+        Button menu = Ui.icone(this, "☰", "Menu");
+        barra.addView(menu, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        titulo = Ui.texto(this, "miniWEB", 22, Ui.DESTAQUE);
+        titulo.setTypeface(Typeface.DEFAULT_BOLD);
+        titulo.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 10), 0);
+        barra.addView(titulo, new LinearLayout.LayoutParams(0, -2, 1));
         busca = new EditText(this);
-        busca.setHint("Buscar");
+        busca.setHint("Buscar jogos");
         busca.setSingleLine(true);
         busca.setTextColor(Ui.TEXTO);
         busca.setHintTextColor(Ui.TEXTO2);
         busca.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         busca.setBackground(Ui.fundoFocavel(this, Ui.SUPERFICIE, 12));
         busca.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
-        barra.addView(busca, new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1));
-        Button olho = Ui.icone(this, "👁", "Modo de exibição");
-        Button funil = Ui.icone(this, "⇅", "Ordenar");
-        Button engrenagem = Ui.icone(this, "⚙", "Configurações");
-        for (Button bt : new Button[]{olho, funil, engrenagem}) {
+        busca.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lpb = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1);
+        lpb.leftMargin = Ui.dp(this, 8);
+        barra.addView(busca, lpb);
+        fecharBusca = Ui.icone(this, "✕", "Fechar busca");
+        lupa = Ui.icone(this, "🔍", "Buscar");
+        Button filtro = Ui.icone(this, "⇅", "Ordenar e exibir");
+        Button mais = Ui.icone(this, "+", "Adicionar");
+        mais.setTextSize(26);
+        fecharBusca.setVisibility(View.GONE);
+        for (Button bt : new Button[]{fecharBusca, lupa, filtro, mais}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
             lp.leftMargin = Ui.dp(this, 8);
             barra.addView(bt, lp);
         }
         col.addView(barra);
+
+        // abas roláveis
+        HorizontalScrollView rolarAbas = new HorizontalScrollView(this);
+        rolarAbas.setHorizontalScrollBarEnabled(false);
+        rolarAbas.setFocusable(false);
+        barraAbas = new LinearLayout(this);
+        barraAbas.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
+        for (String[] a : ABAS) {
+            TextView t = Ui.texto(this, a[1], 15, Ui.TEXTO2);
+            t.setTag(a[0]);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+            t.setBackground(Ui.fundoFocavel(this, Ui.FUNDO, 18));
+            t.setFocusable(true);
+            t.setClickable(true);
+            t.setOnClickListener(v -> escolherAba((String) v.getTag()));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.rightMargin = Ui.dp(this, 6);
+            barraAbas.addView(t, lp);
+            botoesAbas.add(t);
+        }
+        rolarAbas.addView(barraAbas);
+        col.addView(rolarAbas);
 
         // aviso de permissão
         aviso = new LinearLayout(this);
@@ -100,10 +148,11 @@ public class MainActivity extends Base {
         aviso.addView(permitir);
         col.addView(aviso);
 
+        FrameLayout conteudo = new FrameLayout(this);
         grade = new GridView(this);
         grade.setVerticalSpacing(Ui.dp(this, 10));
         grade.setHorizontalSpacing(Ui.dp(this, 10));
-        grade.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 90));
+        grade.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 80));
         grade.setClipToPadding(false);
         grade.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grade.setSelector(new android.graphics.drawable.ColorDrawable(0));
@@ -111,24 +160,23 @@ public class MainActivity extends Base {
         grade.setFocusable(true);
         adaptador = new Adaptador();
         grade.setAdapter(adaptador);
-        grade.setOnItemClickListener((pai, v, pos, id) -> jogar(visiveis.get(pos)));
+        grade.setOnItemClickListener((pai, v, pos, id) -> abrirPagina(visiveis.get(pos)));
         grade.setOnItemLongClickListener((pai, v, pos, id) -> { menuJogo(visiveis.get(pos)); return true; });
-        col.addView(grade, new LinearLayout.LayoutParams(-1, 0, 1));
-        tela.addView(col, new FrameLayout.LayoutParams(-1, -1));
-
+        conteudo.addView(grade, new FrameLayout.LayoutParams(-1, -1));
+        descobrir = new ScrollView(this);
+        descobrir.setFocusable(false);
+        descobrir.setClipToPadding(false);
+        descobrir.setPadding(0, 0, 0, Ui.dp(this, 80));
+        linhasDescobrir = new LinearLayout(this);
+        linhasDescobrir.setOrientation(LinearLayout.VERTICAL);
+        descobrir.addView(linhasDescobrir);
+        conteudo.addView(descobrir, new FrameLayout.LayoutParams(-1, -1));
         vazio = Ui.texto(this, "", 16, Ui.TEXTO2);
         vazio.setGravity(Gravity.CENTER);
         vazio.setPadding(Ui.dp(this, 32), 0, Ui.dp(this, 32), 0);
-        tela.addView(vazio, new FrameLayout.LayoutParams(-1, -1));
-
-        Button mais = Ui.botao(this, "+", true);
-        mais.setTextSize(28);
-        mais.setContentDescription("Adicionar");
-        mais.setBackground(redondo());
-        FrameLayout.LayoutParams lpm = new FrameLayout.LayoutParams(Ui.dp(this, 64), Ui.dp(this, 64),
-                Gravity.BOTTOM | Gravity.END);
-        lpm.setMargins(0, 0, Ui.dp(this, 20), Ui.dp(this, 20));
-        tela.addView(mais, lpm);
+        conteudo.addView(vazio, new FrameLayout.LayoutParams(-1, -1));
+        col.addView(conteudo, new LinearLayout.LayoutParams(-1, 0, 1));
+        tela.addView(col, new FrameLayout.LayoutParams(-1, -1));
 
         dicas = Ui.texto(this, "", 13, Ui.TEXTO2);
         dicas.setText(dicasDoControle());
@@ -137,18 +185,18 @@ public class MainActivity extends Base {
         fd.setColor(Ui.SUPERFICIE);
         fd.setCornerRadius(Ui.dp(this, 20));
         dicas.setBackground(fd);
-        FrameLayout.LayoutParams lpd = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START);
-        lpd.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 96), Ui.dp(this, 32));
+        FrameLayout.LayoutParams lpd = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lpd.setMargins(Ui.dp(this, 12), 0, Ui.dp(this, 12), Ui.dp(this, 20));
         tela.addView(dicas, lpd);
 
         setContentView(tela);
-        grade.requestFocus();   // começa nos jogos, não na busca (que abriria o teclado)
         if (!abriuAntes) abertura(tela);
         abriuAntes = true;
 
-        olho.setOnClickListener(v -> escolherExibicao());
-        funil.setOnClickListener(v -> escolherOrdem());
-        engrenagem.setOnClickListener(v -> startActivity(new Intent(this, ConfigActivity.class)));
+        menu.setOnClickListener(v -> abrirMenuLateral());
+        lupa.setOnClickListener(v -> abrirBusca());
+        fecharBusca.setOnClickListener(v -> fecharBusca());
+        filtro.setOnClickListener(v -> escolherFiltro());
         mais.setOnClickListener(v -> adicionar());
         busca.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -156,20 +204,153 @@ public class MainActivity extends Base {
             public void afterTextChanged(Editable e) { }
         });
         aplicarExibicao();
+        marcarAba();
     }
 
-    private android.graphics.drawable.Drawable redondo() {
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(Ui.DESTAQUE);
-        android.graphics.drawable.GradientDrawable f = new android.graphics.drawable.GradientDrawable();
-        f.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        f.setColor(Ui.DESTAQUE);
-        f.setStroke(Ui.dp(this, 4), Ui.TEXTO);
-        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_focused}, f);
-        s.addState(new int[]{}, g);
-        return s;
+    // ---------------------------------------------------------------- abas e busca
+
+    private void escolherAba(String a) {
+        if (a.equals("descobrir") && busca.getVisibility() == View.VISIBLE) fecharBusca();
+        aba = a;
+        Prefs.sp(this).edit().putString("aba", a).apply();
+        marcarAba();
+        filtrar();
+    }
+
+    private void marcarAba() {
+        for (TextView t : botoesAbas) {
+            boolean sel = t.getTag().equals(aba);
+            t.setTextColor(sel ? Color.BLACK : Ui.TEXTO2);
+            t.setTypeface(sel ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            t.setBackground(Ui.fundoFocavel(this, sel ? Ui.DESTAQUE : Ui.FUNDO, 18));
+        }
+    }
+
+    private void contarAbas() {
+        for (TextView t : botoesAbas) {
+            String k = (String) t.getTag();
+            String nome = "";
+            for (String[] a : ABAS) if (a[0].equals(k)) nome = a[1];
+            if (k.equals("descobrir")) { t.setText(nome); continue; }
+            int n = 0;
+            for (Biblioteca.Jogo j : todos) if (naAba(j, k)) n++;
+            t.setText(nome + " (" + n + ")");
+        }
+    }
+
+    private boolean naAba(Biblioteca.Jogo j, String k) {
+        switch (k) {
+            case "favoritos": return Prefs.favorito(this, j.chave);
+            case "flash": return j.flash();
+            case "html5": return !j.flash();
+            default: return true;
+        }
+    }
+
+    private void abrirBusca() {
+        titulo.setVisibility(View.GONE);
+        lupa.setVisibility(View.GONE);
+        busca.setVisibility(View.VISIBLE);
+        fecharBusca.setVisibility(View.VISIBLE);
+        if (!aba.equals("todos")) { aba = "todos"; marcarAba(); }   // a busca vale para a biblioteca inteira
+        busca.requestFocus();
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(busca, 0);
+        filtrar();
+    }
+
+    private void fecharBusca() {
+        busca.setText("");
+        ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(busca.getWindowToken(), 0);
+        busca.setVisibility(View.GONE);
+        fecharBusca.setVisibility(View.GONE);
+        titulo.setVisibility(View.VISIBLE);
+        lupa.setVisibility(View.VISIBLE);
+        lupa.requestFocus();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (busca != null && busca.getVisibility() == View.VISIBLE) fecharBusca();
+        else super.onBackPressed();
+    }
+
+    // ---------------------------------------------------------------- menu lateral
+
+    private void abrirMenuLateral() {
+        final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setBackgroundColor(Ui.SUPERFICIE);
+        int p = Ui.dp(this, 16);
+        l.setPadding(p, Ui.dp(this, 24), p, p);
+        LinearLayout cab = new LinearLayout(this);
+        cab.setGravity(Gravity.CENTER_VERTICAL);
+        cab.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 16));
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(R.mipmap.miniweb_coral);
+        cab.addView(ic, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        LinearLayout nomes = new LinearLayout(this);
+        nomes.setOrientation(LinearLayout.VERTICAL);
+        nomes.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        TextView n = Ui.titulo(this, "miniWEB");
+        nomes.addView(n);
+        String versao = "";
+        try { versao = "Versão " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception ignorado) { }
+        nomes.addView(Ui.texto(this, versao, 13, Ui.TEXTO2));
+        cab.addView(nomes);
+        l.addView(cab);
+        String[][] itens = {{"Configurações", ""}, {"Pastas de jogos", "pastas"}, {"Controles", "controles"},
+                {"Saves e armazenamento", "saves"}, {"Baixar jogo por URL", "url"}, {"Ajuda", "ajuda"}, {"Sobre", "sobre"}};
+        View primeiro = null;
+        for (String[] it : itens) {
+            LinearLayout linha = Ui.linha(this, it[0], null, null, v -> {
+                d.dismiss();
+                if (it[1].equals("url")) startActivity(new Intent(this, BaixarActivity.class));
+                else if (it[1].equals("ajuda")) ajuda();
+                else {
+                    Intent i = new Intent(this, ConfigActivity.class);
+                    if (!it[1].isEmpty()) i.putExtra("pagina", it[1]);
+                    startActivity(i);
+                }
+            });
+            l.addView(linha);
+            if (primeiro == null) primeiro = linha;
+        }
+        ScrollView s = new ScrollView(this);
+        s.setFocusable(false);
+        s.addView(l);
+        s.setBackgroundColor(Ui.SUPERFICIE);
+        d.setContentView(s);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setLayout(Math.min(Ui.dp(this, 320), getResources().getDisplayMetrics().widthPixels * 85 / 100), -1);
+            w.setGravity(Gravity.START);
+            w.setDimAmount(0.6f);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        s.setTranslationX(-Ui.dp(this, 320));
+        s.animate().translationX(0).setDuration(180).start();
+        d.setCanceledOnTouchOutside(true);
+        d.show();
+        final View f = primeiro;
+        if (f != null) f.post(f::requestFocus);
+    }
+
+    private void ajuda() {
+        Ui.dialogo(this).setTitle("Ajuda")
+                .setMessage("Na biblioteca:\n"
+                        + "• A: abre a página do jogo (lá, A de novo joga)\n"
+                        + "• Y: opções rápidas do jogo (favoritar, capa, configurações)\n"
+                        + "• X: buscar   • Select: ordenar e exibir\n"
+                        + "• L1/R1: troca de aba   • Start: configurações\n\n"
+                        + "Durante o jogo:\n"
+                        + "• Voltar: menu de pausa (continuar, salvar, capa, recarregar, sair)\n"
+                        + "• Select+Start por 1 s: sai salvando\n"
+                        + "• Jogos Flash: o analógico move o cursor; A ou R2 clica\n\n"
+                        + "Jogos: arquivos .web (um .zip com o index.html) ou .swf (Flash).")
+                .setPositiveButton("OK", null).show();
     }
 
     /** Animação curta de abertura (logo crescendo e sumindo). */
@@ -223,29 +404,108 @@ public class MainActivity extends Base {
             ui.post(() -> {
                 if (esta != carga) return;
                 todos = l;
+                contarAbas();
                 filtrar();
                 View f = getCurrentFocus();
-                if (!visiveis.isEmpty() && (f == null || (f == busca && busca.length() == 0))) grade.requestFocus();
+                if (f == null || primeiraCarga) focarConteudo();   // abre já num jogo, não no menu
+                primeiraCarga = false;
             });
         }).start();
     }
 
+    private void focarConteudo() {
+        if (aba.equals("descobrir") && linhasDescobrir.getChildCount() > 0) {
+            View v = linhasDescobrir.findViewWithTag("card");
+            if (v != null && v.requestFocus()) return;
+        }
+        if (!visiveis.isEmpty() && grade.getVisibility() == View.VISIBLE && grade.requestFocus()) return;
+        for (TextView t : botoesAbas) if (t.getTag().equals(aba)) t.requestFocus();
+    }
+
     private void filtrar() {
+        boolean desc = aba.equals("descobrir") && busca.getVisibility() != View.VISIBLE;
         String q = Biblioteca.normalizar(busca.getText().toString().trim());
         visiveis.clear();
-        for (Biblioteca.Jogo j : todos) if (q.isEmpty() || j.chaveBusca.contains(q)) visiveis.add(j);
+        for (Biblioteca.Jogo j : todos) if (naAba(j, aba) && (q.isEmpty() || j.chaveBusca.contains(q))) visiveis.add(j);
         adaptador.notifyDataSetChanged();
+        grade.setVisibility(desc ? View.GONE : View.VISIBLE);
+        descobrir.setVisibility(desc ? View.VISIBLE : View.GONE);
+        if (desc) montarDescobrir();
         if (todos.isEmpty()) {
             vazio.setText(Prefs.pastas(this).isEmpty() && Prefs.jogosAvulsos(this).isEmpty()
-                    ? "Nenhum jogo ainda.\nToque em + para adicionar uma pasta de jogos ou um arquivo .web ou .swf."
+                    ? "Nenhum jogo ainda.\nUse o + no alto para adicionar uma pasta de jogos ou um arquivo .web ou .swf."
                     : "Nenhum arquivo .web ou .swf nas pastas escolhidas.");
             vazio.setVisibility(View.VISIBLE);
-        } else if (visiveis.isEmpty()) {
-            vazio.setText("Nada encontrado.");
+        } else if (!desc && visiveis.isEmpty()) {
+            vazio.setText(!q.isEmpty() ? "Nada encontrado." : aba.equals("favoritos")
+                    ? "Nenhum favorito ainda.\nNa página do jogo, toque na estrela (ou Y → Favoritar)." : "Nenhum jogo nesta aba.");
             vazio.setVisibility(View.VISIBLE);
         } else {
             vazio.setVisibility(View.GONE);
         }
+    }
+
+    // ---------------------------------------------------------------- Descobrir
+
+    /** Fileiras: continuar jogando, favoritos, mais jogados, adicionados recentemente, Flash. */
+    private void montarDescobrir() {
+        View f = getCurrentFocus();
+        Object focado = f != null && "card".equals(f.getTag()) ? f.getTag(R.id.miniweb_jogo) : null;
+        linhasDescobrir.removeAllViews();
+        if (todos.isEmpty()) return;
+        List<Biblioteca.Jogo> recentes = new ArrayList<>(), favs = new ArrayList<>(), jogados = new ArrayList<>(),
+                novos = new ArrayList<>(todos), flash = new ArrayList<>();
+        for (Biblioteca.Jogo j : todos) {
+            if (Prefs.jogadoEm(this, j.chave) > 0) recentes.add(j);
+            if (Prefs.favorito(this, j.chave)) favs.add(j);
+            if (Prefs.tempoJogado(this, j.chave) >= 60_000) jogados.add(j);
+            if (j.flash()) flash.add(j);
+        }
+        java.util.Collections.sort(recentes, (x, y) -> Long.compare(Prefs.jogadoEm(this, y.chave), Prefs.jogadoEm(this, x.chave)));
+        java.util.Collections.sort(jogados, (x, y) -> Long.compare(Prefs.tempoJogado(this, y.chave), Prefs.tempoJogado(this, x.chave)));
+        java.util.Collections.sort(novos, (x, y) -> Long.compare(y.arquivo.lastModified(), x.arquivo.lastModified()));
+        fileira("Continuar jogando", recentes, focado);
+        fileira("Favoritos", favs, focado);
+        fileira("Mais jogados", jogados, focado);
+        fileira("Adicionados recentemente", novos, focado);
+        if (flash.size() < todos.size()) fileira("Jogos Flash", flash, focado);
+    }
+
+    private void fileira(String nome, List<Biblioteca.Jogo> l, Object focado) {
+        if (l.isEmpty()) return;
+        linhasDescobrir.addView(Ui.secao(this, nome));
+        HorizontalScrollView h = new HorizontalScrollView(this);
+        h.setHorizontalScrollBarEnabled(false);
+        h.setFocusable(false);
+        h.setClipToPadding(false);
+        LinearLayout fila = new LinearLayout(this);
+        int max = Math.min(l.size(), 15);
+        for (int i = 0; i < max; i++) {
+            final Biblioteca.Jogo j = l.get(i);
+            Celula c = new Celula(false);
+            c.titulo.setText(j.titulo);
+            c.mostrarCapa(j);
+            c.raiz.setTag("card");
+            c.raiz.setTag(R.id.miniweb_jogo, j);
+            c.raiz.setFocusable(true);
+            c.raiz.setClickable(true);
+            c.raiz.setOnClickListener(v -> abrirPagina(j));
+            c.raiz.setOnLongClickListener(v -> { menuJogo(j); return true; });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 140), -2);
+            lp.rightMargin = Ui.dp(this, 10);
+            fila.addView(c.raiz, lp);
+            if (focado != null && focado instanceof Biblioteca.Jogo && ((Biblioteca.Jogo) focado).chave.equals(j.chave)
+                    && linhasDescobrir.findFocus() == null) c.raiz.post(c.raiz::requestFocus);
+        }
+        h.addView(fila);
+        linhasDescobrir.addView(h);
+    }
+
+    private void abrirPagina(Biblioteca.Jogo j) {
+        Intent i = new Intent(this, JogoActivity.class);
+        i.putExtra("path", j.arquivo.getPath());
+        i.putExtra("avulso", j.avulso);
+        startActivity(i);
     }
 
     private void jogar(Biblioteca.Jogo j) {
@@ -271,7 +531,7 @@ public class MainActivity extends Base {
     }
 
     private CharSequence dicasDoControle() {
-        String[][] d = {{"A", "Jogar"}, {"Y", "Opções"}, {"X", "Buscar"}, {"L/R", "Página"}, {"Start", "Configurações"}};
+        String[][] d = {{"A", "Abrir"}, {"Y", "Opções"}, {"X", "Buscar"}, {"L/R", "Abas"}, {"Start", "Configurações"}};
         android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
         for (String[] par : d) {
             if (sb.length() > 0) sb.append("    ");
@@ -292,37 +552,58 @@ public class MainActivity extends Base {
                 || k == android.view.KeyEvent.KEYCODE_BUTTON_L1 || k == android.view.KeyEvent.KEYCODE_BUTTON_R1;
         if (!atalho || grade == null) return super.dispatchKeyEvent(e);
         if (e.getAction() != android.view.KeyEvent.ACTION_UP) return true;
-        int pos = grade.getSelectedItemPosition();
-        if (pos < 0) pos = grade.getFirstVisiblePosition();
         switch (k) {
-            case android.view.KeyEvent.KEYCODE_BUTTON_Y:
-                if (pos >= 0 && pos < visiveis.size()) menuJogo(visiveis.get(pos));
+            case android.view.KeyEvent.KEYCODE_BUTTON_Y: {
+                Biblioteca.Jogo j = jogoFocado();
+                if (j != null) menuJogo(j);
                 break;
+            }
             case android.view.KeyEvent.KEYCODE_BUTTON_X:
-                busca.requestFocus();
-                ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
-                        .showSoftInput(busca, 0);
+                abrirBusca();
                 break;
             case android.view.KeyEvent.KEYCODE_BUTTON_START:
                 startActivity(new Intent(this, ConfigActivity.class));
                 break;
             case android.view.KeyEvent.KEYCODE_BUTTON_SELECT:
-                escolherOrdem();
+                escolherFiltro();
                 break;
             default: {
-                // L1/R1: uma tela de jogos para trás/frente
-                if (visiveis.isEmpty()) break;
-                int salto = Math.max(grade.getNumColumns(), grade.getLastVisiblePosition() - grade.getFirstVisiblePosition() + 1);
-                int alvo = k == android.view.KeyEvent.KEYCODE_BUTTON_L1 ? pos - salto : pos + salto;
-                alvo = Math.max(0, Math.min(visiveis.size() - 1, alvo));
-                grade.requestFocus();
-                grade.setSelection(alvo);
+                // L1/R1: aba anterior/seguinte
+                int atual = 0;
+                for (int i = 0; i < ABAS.length; i++) if (ABAS[i][0].equals(aba)) atual = i;
+                int alvo = (atual + (k == android.view.KeyEvent.KEYCODE_BUTTON_L1 ? ABAS.length - 1 : 1)) % ABAS.length;
+                escolherAba(ABAS[alvo][0]);
+                focarConteudo();
             }
         }
         return true;
     }
 
+    /** O jogo sob o foco: cartão do Descobrir ou item da grade. */
+    private Biblioteca.Jogo jogoFocado() {
+        View f = getCurrentFocus();
+        if (f != null && f.getTag(R.id.miniweb_jogo) instanceof Biblioteca.Jogo) return (Biblioteca.Jogo) f.getTag(R.id.miniweb_jogo);
+        if (f == grade) {
+            int pos = grade.getSelectedItemPosition();
+            if (pos >= 0 && pos < visiveis.size()) return visiveis.get(pos);
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- menus
+
+    private void escolherFiltro() {
+        String[] nomesOrdem = {"Nome (A–Z)", "Nome (Z–A)", "Jogados recentemente", "Adicionados recentemente"};
+        String[] chavesOrdem = {"az", "za", "recentes", "novos"};
+        String[] nomesModo = {"Grade grande", "Grade pequena", "Lista"};
+        String[] chavesModo = {"grande", "pequena", "lista"};
+        int io = Math.max(0, java.util.Arrays.asList(chavesOrdem).indexOf(Prefs.ordem(this)));
+        int im = Math.max(0, java.util.Arrays.asList(chavesModo).indexOf(Prefs.modoGrade(this)));
+        String[] op = {"Ordenar: " + nomesOrdem[io], "Exibição: " + nomesModo[im]};
+        Ui.dialogo(this).setTitle("Ordenar e exibir").setItems(op, (d, w) -> {
+            if (w == 0) escolherOrdem(); else escolherExibicao();
+        }).show();
+    }
 
     private void escolherExibicao() {
         final String[] chaves = {"grande", "pequena", "lista"};
@@ -372,6 +653,8 @@ public class MainActivity extends Base {
     private void menuJogo(final Biblioteca.Jogo j) {
         List<String> op = new ArrayList<>();
         op.add("Jogar");
+        op.add("Página do jogo");
+        op.add(Prefs.favorito(this, j.chave) ? "Tirar dos favoritos" : "Favoritar");
         op.add("Configurações do jogo");
         op.add("Escolher capa");
         op.add("Apagar save");
@@ -379,6 +662,12 @@ public class MainActivity extends Base {
         Ui.dialogo(this).setTitle(j.titulo).setItems(op.toArray(new String[0]), (d, w) -> {
             String e = op.get(w);
             if (e.equals("Jogar")) jogar(j);
+            else if (e.equals("Página do jogo")) abrirPagina(j);
+            else if (e.equals("Favoritar") || e.equals("Tirar dos favoritos")) {
+                Prefs.setFavorito(this, j.chave, e.equals("Favoritar"));
+                contarAbas();
+                filtrar();
+            }
             else if (e.equals("Configurações do jogo")) {
                 Intent i = new Intent(this, JogoConfigActivity.class);
                 i.putExtra("nome", j.nome);
@@ -391,7 +680,7 @@ public class MainActivity extends Base {
                 i.putExtra("chave", j.chave);
                 i.putExtra("path", j.arquivo.getPath());
                 startActivity(i);
-            } else if (e.equals("Apagar save")) apagarSave(j);
+            } else if (e.equals("Apagar save")) JogoActivity.apagarSave(this, j, null);
             else if (e.equals("Remover da biblioteca")) {
                 List<String> l = Prefs.jogosAvulsos(this);
                 l.remove(j.arquivo.getPath());
@@ -399,18 +688,6 @@ public class MainActivity extends Base {
                 carregar();
             }
         }).show();
-    }
-
-    private void apagarSave(Biblioteca.Jogo j) {
-        final File f = Prefs.arquivoSave(this, j.arquivo.getPath(), j.nome, j.chave);
-        Ui.dialogo(this).setTitle("Apagar save?")
-                .setMessage("Apaga o arquivo de save e os dados do jogo guardados no app. Não dá para desfazer.\n\n" + f.getPath())
-                .setPositiveButton("Apagar", (d, w) -> {
-                    f.delete();
-                    Prefs.sp(this).edit().putBoolean("limpar:" + j.chave, true).apply();
-                    Toast.makeText(this, "Save apagado.", Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton("Cancelar", null).show();
     }
 
     // ---------------------------------------------------------------- grade

@@ -164,6 +164,36 @@ final class Prefs {
         catch (Exception e) { return 0; }
     }
 
+    // ---------------------------------------------------------------- favoritos e tempo de jogo (por chave)
+
+    static boolean favorito(Context c, String chave) {
+        try { return new JSONObject(sp(c).getString("favoritos", "{}")).has(chave); }
+        catch (Exception e) { return false; }
+    }
+
+    static void setFavorito(Context c, String chave, boolean sim) {
+        try {
+            JSONObject o = new JSONObject(sp(c).getString("favoritos", "{}"));
+            if (sim) o.put(chave, System.currentTimeMillis()); else o.remove(chave);
+            sp(c).edit().putString("favoritos", o.toString()).apply();
+        } catch (Exception ignorado) { }
+    }
+
+    /** Tempo de jogo acumulado, em milissegundos. */
+    static long tempoJogado(Context c, String chave) {
+        try { return new JSONObject(sp(c).getString("tempos", "{}")).optLong(chave, 0); }
+        catch (Exception e) { return 0; }
+    }
+
+    static synchronized void somarTempo(Context c, String chave, long ms) {
+        if (chave == null || ms <= 0) return;
+        try {
+            JSONObject o = new JSONObject(sp(c).getString("tempos", "{}"));
+            o.put(chave, o.optLong(chave, 0) + ms);
+            sp(c).edit().putString("tempos", o.toString()).apply();
+        } catch (Exception ignorado) { }
+    }
+
     static void marcarJogado(Context c, String chave) {
         try {
             JSONObject o = new JSONObject(sp(c).getString("jogados", "{}"));

@@ -94,6 +94,8 @@ public class PlayerActivity extends Activity {
     private volatile String urlSwf;          // jogo Flash: endereço do .swf na origem falsa (null = jogo HTML5)
     private volatile File arquivoSave;
     private volatile boolean jogoRodando = false;
+    private long tempoDesde = 0;      // tempo de jogo: início do trecho que está contando (0 = parado)
+    private String chaveTempo;
     /** Origem → {arquivo de save, chave}: um save que chega atrasado vai para o jogo certo, mesmo após trocar de jogo. */
     private final Map<String, String[]> destinoSave = new java.util.concurrent.ConcurrentHashMap<>();
     private Intent pendente;                 // intent esperando permissão de arquivos
@@ -111,6 +113,8 @@ public class PlayerActivity extends Activity {
     private final Runnable moverCursor = this::moverCursor;
     private final Runnable esconderCursor = () -> { if (cursor != null && !cursorPressionado) cursor.setVisibility(View.GONE); };
     private boolean hatCima, hatBaixo, hatEsq, hatDir, gatilhoClique, movendo;
+    /** tecla do teclado enviada ao jogo → fontes que a seguram (botão do Android ou direção do HAT) */
+    private final Map<Integer, java.util.Set<Integer>> teclasSeguras = new HashMap<>();
 
     // controle virtual (mapeamento "standard" da API Gamepad)
     private final float[] btnTecla = new float[17];
@@ -210,6 +214,7 @@ public class PlayerActivity extends Activity {
         super.onResume();
         if (!pausado) web.onResume();
         telaCheia();
+        comecarTempo();
         ui.removeCallbacks(salvarPeriodico);
         ui.postDelayed(salvarPeriodico, INTERVALO_SAVE);
         if (pendente != null && Prefs.podeLerArquivos()) {
@@ -221,7 +226,9 @@ public class PlayerActivity extends Activity {
 
     @Override
     protected void onPause() {
+        pararTempo();
         ui.removeCallbacks(salvarPeriodico);
+        soltarTeclas();
         exportarSave();
         web.onPause();
         super.onPause();
@@ -239,6 +246,7 @@ public class PlayerActivity extends Activity {
     public void onWindowFocusChanged(boolean foco) {
         super.onWindowFocusChanged(foco);
         if (foco) telaCheia();
+        else if (web != null) soltarTeclas();
     }
 
     @SuppressWarnings("deprecation")
@@ -256,6 +264,7 @@ public class PlayerActivity extends Activity {
     private void sair() {
         if (saindo) return;
         saindo = true;
+        pararTempo();
         if (!jogoRodando) {
             fechar();
             return;
@@ -345,7 +354,9 @@ public class PlayerActivity extends Activity {
             return;
         }
         pausado = true;
+        pararTempo();
         soltarCursor();
+        soltarTeclas();
         cursor.setVisibility(View.GONE);
         java.util.Arrays.fill(btnTecla, 0f);
         java.util.Arrays.fill(btnEixo, 0f);
@@ -396,6 +407,7 @@ public class PlayerActivity extends Activity {
     private void fecharMenu() {
         if (!pausado) return;
         pausado = false;
+        comecarTempo();
         menu.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
         fundoPausa.setVisibility(View.GONE);
@@ -430,6 +442,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void abrir(Intent i) {
+        pararTempo();
         jogoRodando = false;
         final Uri uri = i != null ? i.getData() : null;
         String p = null;
@@ -810,6 +823,7 @@ public class PlayerActivity extends Activity {
             public void onPageFinished(WebView v, String url) {
                 if (url != null && url.endsWith(BOOT)) return;
                 jogoRodando = true;
+                comecarTempo();
                 avisouConexao = false;
                 ui.removeCallbacks(tirarFoto);
                 if (chave != null && !Biblioteca.fotoDaTela(PlayerActivity.this, chave).isFile()) {
@@ -929,6 +943,10 @@ public class PlayerActivity extends Activity {
                 // sem o aviso de "aceleração de hardware" (aparece em GPU por software e tem link para fora)
                 + "try{var st=document.createElement('style');st.textContent='#hardware-acceleration-modal{display:none!important}';"
                 + "p.shadowRoot.appendChild(st);}catch(e){}"
+                // sem o teclado virtual do Ruffle: o clique do cursor (toque sintético) abria o teclado do Android, que
+                // então tomava o Voltar e o direcional do jogo
+                + "try{var vk=p.shadowRoot.getElementById('virtual-keyboard');if(vk){vk.setAttribute('inputmode','none');"
+                + "vk.focus=function(){};vk.addEventListener('focus',function(){vk.blur();p.focus();});}}catch(e){}"
                 + "var r=p.ruffle?p.ruffle():p;"
                 // pausa do próprio Ruffle (para áudio e quadros por dentro); segurar o requestAnimationFrame com
                 // WebGL vivo trava o desenho do app
@@ -1372,10 +1390,7 @@ public class PlayerActivity extends Activity {
                 return true;
             }
             if (tecla != null && e.getAction() != KeyEvent.ACTION_MULTIPLE) {
-                KeyEvent k = new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), tecla,
-                        e.getRepeatCount(), 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
-                        InputDevice.SOURCE_KEYBOARD);
-                web.dispatchKeyEvent(k);
+                if (e.getRepeatCount() == 0) teclaWeb(tecla, desce, c);
             }
             return true;
         }
@@ -1427,6 +1442,20 @@ public class PlayerActivity extends Activity {
         return super.dispatchGenericMotionEvent(e);
     }
 
+    // ---------------------------------------------------------------- tempo de jogo
+
+    private void comecarTempo() {
+        if (!jogoRodando || pausado || saindo || tempoDesde != 0 || chave == null) return;
+        tempoDesde = android.os.SystemClock.elapsedRealtime();
+        chaveTempo = chave;
+    }
+
+    private void pararTempo() {
+        if (tempoDesde == 0) return;
+        Prefs.somarTempo(this, chaveTempo, android.os.SystemClock.elapsedRealtime() - tempoDesde);
+        tempoDesde = 0;
+    }
+
     // ---------------------------------------------------------------- direcional (HAT) → tecla
 
     private boolean hatTecla(int dpad, boolean agora, boolean antes) {
@@ -1435,12 +1464,39 @@ public class PlayerActivity extends Activity {
         synchronized (teclado) {
             tecla = teclado.get(dpad);
         }
-        if (tecla != null) {
-            long t = android.os.SystemClock.uptimeMillis();
-            web.dispatchKeyEvent(new KeyEvent(t, t, agora ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, tecla, 0, 0,
-                    KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
-        }
+        if (tecla != null) teclaWeb(tecla, agora, 10000 + dpad);   // fonte própria: não se confunde com o botão
         return agora;
+    }
+
+    /**
+     * Envia uma tecla ao jogo juntando todas as fontes: desce quando a 1ª fonte aperta e só sobe quando a última
+     * solta. Assim, direcional que chega como botão e como eixo ao mesmo tempo (ou dois botões na mesma tecla)
+     * não deixa tecla presa nem solta antes da hora. Sem repetição: o jogo vê a tecla segurada.
+     */
+    private void teclaWeb(int tecla, boolean desce, int fonte) {
+        java.util.Set<Integer> f = teclasSeguras.get(tecla);
+        if (desce) {
+            if (f == null) teclasSeguras.put(tecla, f = new java.util.HashSet<>());
+            boolean primeira = f.isEmpty();
+            f.add(fonte);
+            if (primeira) enviarTeclaWeb(tecla, true);
+        } else if (f != null && f.remove(fonte) && f.isEmpty()) {
+            teclasSeguras.remove(tecla);
+            enviarTeclaWeb(tecla, false);
+        }
+    }
+
+    private void enviarTeclaWeb(int tecla, boolean desce) {
+        long t = android.os.SystemClock.uptimeMillis();
+        web.dispatchKeyEvent(new KeyEvent(t, t, desce ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, tecla, 0, 0,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
+    }
+
+    /** Solta todas as teclas seguradas (pausa, perda de foco): nada fica "andando sozinho" depois. */
+    private void soltarTeclas() {
+        for (Integer tecla : new java.util.ArrayList<>(teclasSeguras.keySet())) enviarTeclaWeb(tecla, false);
+        teclasSeguras.clear();
+        hatCima = hatBaixo = hatEsq = hatDir = false;
     }
 
     // ---------------------------------------------------------------- cursor no analógico

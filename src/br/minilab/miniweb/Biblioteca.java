@@ -232,6 +232,44 @@ final class Biblioteca {
         }
     }
 
+    /** O que dá para saber do arquivo do jogo, para a página do jogo. */
+    static final class Info {
+        JSONObject cfg = new JSONObject();   // miniweb.json (vazio se não houver)
+        String motor;                        // motor detectado pelos arquivos (ou null)
+        int arquivos;
+    }
+
+    static Info info(File f) {
+        Info r = new Info();
+        if (Ident.ehSwf(f)) {
+            r.motor = "Flash";
+            r.arquivos = 1;
+            return r;
+        }
+        try (ZipFile z = new ZipFile(f)) {
+            String raiz = raiz(z);
+            ZipEntry cfg = z.getEntry(raiz + "miniweb.json");
+            if (cfg != null) r.cfg = new JSONObject(new String(ler(z.getInputStream(cfg)), StandardCharsets.UTF_8));
+            Enumeration<? extends ZipEntry> es = z.entries();
+            String motor = null;
+            while (es.hasMoreElements()) {
+                String n = es.nextElement().getName().toLowerCase(Locale.ROOT);
+                r.arquivos++;
+                if (motor != null) continue;
+                if (n.endsWith("gdjs.js") || n.contains("/gdjs/") || n.startsWith("gdjs")) motor = "GDevelop";
+                else if (n.endsWith(".loader.js") || n.endsWith(".framework.js") || n.endsWith(".framework.js.gz")
+                        || n.endsWith(".framework.js.br")) motor = "Unity";
+                else if (n.endsWith("c3runtime.js") || n.endsWith("c2runtime.js")) motor = "Construct";
+                else if (n.endsWith(".pck")) motor = "Godot";
+                else if (n.endsWith("rpg_core.js") || n.endsWith("rmmz_core.js")) motor = "RPG Maker";
+                else if (n.endsWith("phaser.min.js") || n.endsWith("phaser.js")) motor = "Phaser";
+                else if (n.endsWith(".swf")) motor = "Flash";
+            }
+            r.motor = motor;
+        } catch (Exception ignorado) { }
+        return r;
+    }
+
     private static byte[] capaDoZip(File f) {
         try (ZipFile z = new ZipFile(f)) {
             String raiz = raiz(z);
