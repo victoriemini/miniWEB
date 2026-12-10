@@ -4,6 +4,10 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.23
+
+- Fight-O-Sphere com controle ou gamepad na tela: o próprio jogo acende o botão selecionado, sem precisar do mouse do app por baixo. Funciona no título, na seleção de fases e no menu do jogo.
+
 ## 0.15.22
 
 - Fight-O-Sphere com controle ou gamepad na tela: o cursor do app não aparece mais. O botão selecionado continua aceso e acompanha o D-pad. O R2 e o analógico direito não movem nem clicam, e o L2 não vira cursor.
