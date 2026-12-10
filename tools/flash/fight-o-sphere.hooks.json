@@ -206,7 +206,7 @@
   "class": "\\.GUIContainer$",
   "method": "added",
   "patch": "responsive",
-  "note": "hanging plates: the first container on stage adds a capture listener for addedToStage on the stage (this same method); every object named mwHang_<y> (see fight-o-sphere.hang.json) (and the level title text, named txtTitle by the game, but not its txtTitle container) is then placed at y + the extra height above the 600x400 frame, so it hangs from the top edge",
+  "note": "hanging plates: the first container on stage adds a capture listener for addedToStage on the stage (this same method); every object named mwHang_<y>_<e> (see fight-o-sphere.hang.json), and the level title text the game names txtTitle (not its txtTitle container; y 0, e 37.25), is placed at y + (400 - stageHeight)/2 + e * t, t = clamp((stageHeight - 400)/200, 0, 1): at 3:2 and wider it sits where the game put it, at 1:1 the plate comes down by e so its chains start at the top edge, in between it moves gradually",
   "code": [
    "getlocal1",
    [
@@ -267,6 +267,11 @@
     0
    ],
    [
+    "pushstring",
+    "37.25"
+   ],
+   "convert_d",
+   [
     "jump",
     "calc"
    ],
@@ -318,6 +323,62 @@
     "pushbyte",
     7
    ],
+   "getlocal1",
+   [
+    "getproperty",
+    "target"
+   ],
+   [
+    "getproperty",
+    "name"
+   ],
+   [
+    "pushstring",
+    "_"
+   ],
+   [
+    "callproperty",
+    "lastIndexOf",
+    1
+   ],
+   [
+    "callproperty",
+    "substring",
+    2
+   ],
+   "convert_d",
+   "getlocal1",
+   [
+    "getproperty",
+    "target"
+   ],
+   [
+    "getproperty",
+    "name"
+   ],
+   "getlocal1",
+   [
+    "getproperty",
+    "target"
+   ],
+   [
+    "getproperty",
+    "name"
+   ],
+   [
+    "pushstring",
+    "_"
+   ],
+   [
+    "callproperty",
+    "lastIndexOf",
+    1
+   ],
+   [
+    "pushbyte",
+    1
+   ],
+   "add",
    [
     "callproperty",
     "substr",
@@ -328,6 +389,57 @@
     "label",
     "calc"
    ],
+   [
+    "getlex",
+    "Math"
+   ],
+   [
+    "pushbyte",
+    1
+   ],
+   [
+    "getlex",
+    "Math"
+   ],
+   [
+    "pushbyte",
+    0
+   ],
+   "getlocal1",
+   [
+    "getproperty",
+    "target"
+   ],
+   [
+    "getproperty",
+    "stage"
+   ],
+   [
+    "getproperty",
+    "stageHeight"
+   ],
+   [
+    "pushshort",
+    400
+   ],
+   "subtract",
+   [
+    "pushshort",
+    200
+   ],
+   "divide",
+   [
+    "callproperty",
+    "max",
+    2
+   ],
+   [
+    "callproperty",
+    "min",
+    2
+   ],
+   "multiply",
+   "add",
    [
     "pushshort",
     400

@@ -108,7 +108,7 @@ def assemble(pool, ops, traitmn=None):
         else: raise ValueError('op ' + k)
     for at, lb in fix:
         out[at:at+3] = (labels[lb] - (at + 3)).to_bytes(3, 'little', signed=True)
-    return bytes(out), 6
+    return bytes(out), 12
 
 def patch_abc(a, hooks, log):
     pool = Pool(a); edits = {}

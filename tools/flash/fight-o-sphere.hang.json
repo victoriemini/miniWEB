@@ -1,6 +1,6 @@
 {
  "file": "main.swf",
- "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win); fill: colours of each background's edges, measured on the Retroid (title #467, story #427, level selection #55, and #138, the red cave shared by level intro, win, lose and final); shift: the quit board (#355), its centre chain and skull move up by the same rule, 4.75 px more so its side chains reach the top",
+ "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win); fill: colours of each background's edges, measured on the Retroid (title #467, story #427, level selection #55, and #138, the red cave shared by level intro, win, lose and final); shift: the quit board (#355), its centre chain and skull move up by the same rule, 4.75 px more so its side chains reach the top; drop: at 1:1 the plates come down 37.25 px (the chains #50 start 37.25 px above the frame), so their chains begin at the top edge; the quit board (shift, drop 0) keeps its side chains at the edge, and its text (#374) moves with it; blur: on the title, a copy of its scenery (depth 1: without the logos and characters) scaled 1.5x and blurred continues the picture in the bands (on the story screen Ruffle drew the copy without the blur, so it keeps the flat colours)",
  "cover": {
   "218": [
    10,
@@ -69,6 +69,23 @@
     54
    ],
    "dy": -4.75
+  },
+  "374": {
+   "chars": [
+    373
+   ],
+   "dy": -4.75
+  }
+ },
+ "drop": 37.25,
+ "blur": {
+  "467": {
+   "scale": 1.5,
+   "blur": 24,
+   "passes": 2,
+   "layers": [
+    1
+   ]
   }
  }
 }

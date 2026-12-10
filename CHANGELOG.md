@@ -4,6 +4,12 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.8
+
+- Fight-O-Sphere: as placas com correntes ficam na posição original do jogo em telas 3:2 ou mais largas e descem aos poucos até 1:1, onde as correntes começam na borda de cima (antes ficavam altas demais em telas quase quadradas).
+- O texto do quadro de sair acompanha o quadro.
+- Tela de título: as faixas mostram uma continuação desfocada do cenário, em vez de uma cor lisa.
+
 ## 0.15.7
 
 - Fight-O-Sphere em telas mais altas ou mais largas que o jogo: as faixas pretas em volta do título, da história, da seleção de fase, da introdução das fases, da vitória, da derrota e do final passam a ser preenchidas com a cor da borda de cada fundo.

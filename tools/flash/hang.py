@@ -3,17 +3,22 @@
 
 - "cover": characters (e.g. the translucent black 600x400 rectangle behind a menu) that get scaled up wherever they are
   placed, so they cover any stage size;
-- "hang": characters (chains and the title plate) that get the instance name "mwHang_<original y>" wherever they are
+- "hang": characters (chains and the title plate) that get the instance name "mwHang_<original y>_<drop>" wherever they are
   placed, except inside the sprites listed in "hangSkip";
 - "fill": sprite ids (comma-separated) -> {top, bottom, left, right} colours: a shape at depth 1 (behind the screen's
   background; the sprite's layers move one depth up if needed) fills everything outside the 600x400 frame with the
   colour of that edge;
-- "shift": sprite id -> {chars, dy}: those placements are named mwHang_<y + dy> (a board that hangs on its own chains);
-- "titles": sprites holding a title text that sits on the plate; the text inside gets the name "mwHang_<y>", unless it
+- "blur": sprite id -> {scale, blur, passes, layers, cache}: below the art (above the fill), a copy of the sprite's art
+  (only the placements at the original depths in "layers", if given)
+  scaled up around the frame centre and blurred, so the bands continue the picture;
+- "shift": sprite id -> {chars, dy}: those placements are named mwHang_<y + dy>_<drop, default 0> (a board that hangs on its own chains);
+- "drop": how far (px) the plates come down at 1:1 (none at 3:2 and wider, gradual in between);
+- "titles": sprites holding a title text that sits on the plate; the text inside gets the name "mwHang_<y>_<drop>", unless it
   already has a name the game looks up ("txtTitle"), which the hook handles by name.
 
-At runtime a hook (GUIContainer.added in the hooks file) moves every object named mwHang_<y> to y + the extra height
-above the 600x400 frame, so the plate hangs from the top edge on taller screens.
+At runtime a hook (GUIContainer.added in the hooks file) moves every object named mwHang_<y>_<drop> to y + the extra
+height above the 600x400 frame + drop * clamp((stageHeight - 400) / 200, 0, 1): on taller screens the plate hangs from
+the top edge, coming down as the screen nears 1:1.
 
 usage: hang.py in.swf out.swf spec.json
 """
@@ -166,9 +171,13 @@ def raw_tags(d, o):
         if c == 0: break
 
 
-def hang_name(y_twips):
-    v = y_twips / 20
-    return 'mwHang_' + (('%d' % v) if v == int(v) else ('%g' % v))
+def num(v):
+    return ('%d' % v) if v == int(v) else ('%g' % v)
+
+
+def hang_name(y_twips, drop):
+    """mwHang_<y>_<drop>: the hook puts the object at y + the space above the frame + drop * (how close the stage is to 1:1)"""
+    return 'mwHang_%s_%s' % (num(round(y_twips / 20, 2)), num(drop))
 
 
 def main(src, dst, spec_path):
@@ -178,6 +187,8 @@ def main(src, dst, spec_path):
     for ids, f in spec.get('fill', {}).items():
         for i in ids.split(','): fills[int(i)] = f
     shifts = {int(k): v for k, v in spec.get('shift', {}).items()}
+    blurs = {int(k): v for k, v in spec.get('blur', {}).items()}
+    drop = spec.get('drop', 0)
     hang = set(spec.get('hang', [])); skip = set(spec.get('hangSkip', [])); titles = set(spec.get('titles', []))
     d = swf.load(src); hd, o = swf.header(d)
     tags = list(raw_tags(d, o))
@@ -197,38 +208,55 @@ def main(src, dst, spec_path):
                                      tx=pl.matrix['tx'] + tx * 20, ty=pl.matrix['ty'] + ty * 20)
                     log.append('#%d: cover #%d x%g' % (cid, pl.char, k)); c, b = pl.encode()
                 elif cid in shifts and pl.char in shifts[cid]['chars'] and pl.name is None and pl.matrix is not None:
-                    pl.name = hang_name(pl.matrix['ty'] + shifts[cid]['dy'] * 20); log.append('#%d: #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
+                    pl.name = hang_name(pl.matrix['ty'] + shifts[cid]['dy'] * 20, shifts[cid].get('drop', 0)); log.append('#%d: #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
                 elif pl.char in hang and cid not in skip and pl.name is None and pl.matrix is not None:
-                    pl.name = hang_name(pl.matrix['ty']); log.append('#%d: #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
+                    pl.name = hang_name(pl.matrix['ty'], drop); log.append('#%d: #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
                 elif cid in titles and pl.char is not None:
                     # the title text keeps its own name when it has one (the game looks it up, e.g. "txtTitle";
                     # the hook knows those names); otherwise it is named mwHang_<y>
                     if pl.name is None and pl.matrix is not None:
-                        pl.name = hang_name(pl.matrix['ty']); log.append('#%d: title #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
+                        pl.name = hang_name(pl.matrix['ty'], drop); log.append('#%d: title #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
                     else:
                         log.append('#%d: title #%d keeps its name %s' % (cid, pl.char, pl.name))
             if (c, b) not in inner_tags(body): changed = True
             new_inner.append((c, b))
         pre = b''
+        under = []   # layers below the screen's art, bottom first: depth -> (tag code, body)
         if cid in fills:
-            # flat colours behind the screen's background, out to any stage size (depth 1 must be free)
+            # flat colours behind the screen's background, out to any stage size
             f = fills[cid]; m = spec.get('fillOverlap', 20); B = 2000
-            if any(Place(c, b).depth == 1 for c, b in new_inner if c in (26, 70)):
-                # depth 1 is taken: move every layer of this one-frame sprite one depth up
+            rects = [(-B, -B, 600 + B, m, f['top']), (-B, 400 - m, 600 + B, 400 + B, f['bottom']),
+                     (-B, m, m, 400 - m, f['left']), (600 - m, m, 600 + B, 400 - m, f['right'])]
+            sid = next_id; next_id += 1; pre += rect_shape(sid, rects)
+            under.append(lambda d, sid=sid: (26, bytes([0x02]) + struct.pack('<HH', d, sid)))
+            log.append('#%d: fill #%d %s' % (cid, sid, ' '.join(f[k] for k in ('top', 'bottom', 'left', 'right'))))
+        if cid in blurs:
+            # a copy of the screen's original art, scaled up around the frame's centre and blurred
+            bl = blurs[cid]; k = bl.get('scale', 1.5); r = bl.get('blur', 24); n = bl.get('passes', 2)
+            keep = bl.get('layers')   # original depths to copy (default: all)
+            copy = [(c, b) for c, b in inner_tags(body) if keep is None or c not in (26, 70) or Place(c, b).depth in keep]
+            sid = next_id; next_id += 1; pre += tag(39, struct.pack('<HH', sid, fc) + b''.join(tag(c, b) for c, b in copy))
+            mx = write_matrix({'sx': k, 'sy': k, 'r0': 0.0, 'r1': 0.0, 'tx': round((300 - 300 * k) * 20), 'ty': round((200 - 200 * k) * 20)})
+            fl = bytes([1, 1]) + struct.pack('<ii', round(r * 65536), round(r * 65536)) + bytes([n << 3])
+            # PlaceObject3 with character, matrix, a blur filter and cacheAsBitmap
+            cache = bl.get('cache', True)
+            under.append(lambda d, sid=sid, mx=mx, fl=fl, cache=cache: (70, bytes([0x06, 0x05 if cache else 0x01]) + struct.pack('<HH', d, sid) + mx + fl + (bytes([1]) if cache else b'')))
+            log.append('#%d: blurred copy #%d x%g blur %g' % (cid, sid, k, r))
+        if under:
+            N = len(under)
+            if any(Place(c, b).depth <= N for c, b in new_inner if c in (26, 70)):
+                # the bottom depths are taken: move every layer of this one-frame sprite N depths up
                 assert fc == 1, cid
                 moved = []
                 for c, b in new_inner:
                     if c in (26, 70):
-                        pl = Place(c, b); pl.depth += 1; c, b = pl.encode()
+                        pl = Place(c, b); pl.depth += N; c, b = pl.encode()
                     elif c == 28:
-                        b = struct.pack('<H', struct.unpack_from('<H', b)[0] + 1) + b[2:]
+                        b = struct.pack('<H', struct.unpack_from('<H', b)[0] + N) + b[2:]
                     moved.append((c, b))
                 new_inner = moved
-            rects = [(-B, -B, 600 + B, m, f['top']), (-B, 400 - m, 600 + B, 400 + B, f['bottom']),
-                     (-B, m, m, 400 - m, f['left']), (600 - m, m, 600 + B, 400 - m, f['right'])]
-            sid = next_id; next_id += 1; pre = rect_shape(sid, rects)
-            new_inner.insert(0, (26, bytes([0x02]) + struct.pack('<HH', 1, sid)))
-            changed = True; log.append('#%d: fill #%d %s' % (cid, sid, ' '.join(f[k] for k in ('top', 'bottom', 'left', 'right'))))
+            new_inner[0:0] = [mk(d + 1) for d, mk in enumerate(under)]
+            changed = True
         if not changed:
             out += rawtag; continue
         nb = struct.pack('<HH', cid, fc) + b''.join(tag(c, b) for c, b in new_inner)
