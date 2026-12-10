@@ -5,7 +5,9 @@
  * - responsive: the game uses StageScaleMode.NO_SCALE and draws the level beyond its 600x400 frame, so the stage
  *   gets the screen's aspect ratio (at least 600x400) and is scaled to fill the screen: no bars, no stretching.
  * - navigation: the app sends gamepad actions to window.__mwNav(action) while a menu screen is shown; each screen
- *   has its buttons (from GUI_structure.xml), a highlight shows the selected one and "ok" clicks it.
+ *   has its buttons (from GUI_structure.xml); the app's stick cursor points at the selected one (the game shows its
+ *   hover state) and "ok" clicks it. Without the app (or its cursor), a highlight frame marks it. After the stick moved
+ *   the cursor, the app sends "home": back to the screen's first button.
  * Options (window.__mwPatchOpts): {responsive: bool, navigation: bool, ...} from the game settings.
  * Cheats: window.__mwCheat(callback, arg) calls the game's ExternalInterface callbacks (mwInvul, mwCoins, mwWin, mwLose).
  */
@@ -42,19 +44,28 @@
     function toPage(x, y) { return [P.ox + ((P.W - 600) / 2 + x) * P.s, P.oy + ((P.H - 400) / 2 + y) * P.s]; }
 
     // ------------------------------------------------------------------ screens and buttons (frame coordinates)
-    function B(x, y, w, h) { return {x: x, y: y, w: w, h: h}; }
+    // x, y, w, h in the 600x400 frame; dx, dy, hang: the responsive layout of the SWF hook (fight-o-sphere.hooks.json,
+    // the same numbers): x + dx * tw (tw: 0 at 3:2 .. 1 at 16:9), y + dy * t + hang * ((400 - H) / 2 + 37.25 * t)
+    // (t: 0 at 3:2 .. 1 at 1:1; hang: follows the chained plate)
+    function B(x, y, w, h, dx, dy, hang) { return {x: x, y: y, w: w, h: h, dx: dx || 0, dy: dy || 0, hang: hang || 0}; }
     var SCREENS = {
-        title: {buttons: [B(508.5, 352.4, 168, 72)]},
-        story: {buttons: [B(298.9, 361.7, 158, 66)], back: 0},
+        title: {buttons: [B(508.5, 352.4, 168, 72, 40, 50)]},
+        story: {buttons: [B(298.9, 361.7, 158, 66, 0, 40)], back: 0},
         levels: {buttons: [B(106.9, 246, 171, 279), B(302.9, 246, 171, 279), B(501.9, 246, 171, 279)], row: true, keep: true},
-        levelintro: {buttons: [B(300.1, 366.6, 168, 72)]},
+        levelintro: {buttons: [B(300.1, 366.6, 168, 72, 0, 45)]},
         menu: {buttons: [B(300.1, 164.1, 284, 62), B(300.1, 237.7, 284, 54), B(300.1, 316.2, 284, 56)], back: 0, start: 0},
-        help: {buttons: [B(301.5, 362.8, 166, 64)], back: 0, start: 0, left: B(52, 250.1, 37, 70), right: B(545.9, 248.4, 37, 70)},
+        help: {buttons: [B(301.5, 362.8, 166, 64, 0, 35)], back: 0, start: 0, left: B(52, 250.1, 37, 70, 0, 0, 1), right: B(545.9, 248.4, 37, 70, 0, 0, 1)},
         quit: {buttons: [B(207.8, 339.7, 156, 64), B(389.6, 339.9, 162, 68)], row: true, back: 1, initial: 1},
-        win: {buttons: [B(197.5, 361.9, 162, 68), B(382.3, 360.9, 162, 68)], row: true},   // Menu (next level) first
-        lose: {buttons: [B(196.9, 363.1, 162, 68), B(391.5, 359.8, 156, 60)], row: true, initial: 1},
-        final: {buttons: [B(299.6, 361.8, 162, 68)]}
+        win: {buttons: [B(197.5, 361.9, 162, 68, 0, 45), B(382.3, 360.9, 162, 68, 0, 45)], row: true},   // Menu (next level) first
+        lose: {buttons: [B(196.9, 363.1, 162, 68, 0, 45), B(391.5, 359.8, 156, 60, 0, 45)], row: true, initial: 1},
+        final: {buttons: [B(299.6, 361.8, 162, 68, 0, 45)]}
     };
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    // where the button is now, in frame coordinates
+    function at(b) {
+        var t = clamp01((P.H - 400) / 200), tw = clamp01((P.W - 600) / 111.111);
+        return {x: b.x + b.dx * tw, y: b.y + b.dy * t + b.hang * ((400 - P.H) / 2 + 37.25 * t), w: b.w, h: b.h};
+    }
     var lastLevel = 0;
 
     // level states from the game's save ("l:<state><coins><flag>..." in the session string; state l = locked)
@@ -76,9 +87,11 @@
         if (P.scene === 'levels') lastLevel = P.sel;
         P.scene = name;
         var sc = SCREENS[name];
-        P.sel = sc ? (name === 'levels' ? lastLevel : (sc.initial || 0)) : 0;
+        P.sel = P.sel0 = sc ? (name === 'levels' ? lastLevel : (sc.initial || 0)) : 0;
         if (bridge && bridge.scene) { try { bridge.scene(name, !!sc); } catch (e) { } }
         place();
+        // the buttons appear with the screen's transition: point at them again so the game sees the hover
+        [500, 1200].forEach(function (d) { setTimeout(function () { if (P.scene === name) place(); }, d); });
     }
 
     // events from the game (SWF hooks)
@@ -111,11 +124,17 @@
         }
     };
 
-    // ------------------------------------------------------------------ highlight
+    // ------------------------------------------------------------------ selection: the app's cursor or a highlight
     var hl = null;
     function place() {
         var sc = SCREENS[P.scene];
         if (!opts.navigation || !sc) { if (hl) hl.style.display = 'none'; return; }
+        var b = at(sc.buttons[P.sel] || sc.buttons[0]);
+        // the cursor's tip in the lower right part of the button, clear of its centered label
+        var tip = toPage(b.x + b.w * 0.28, b.y + b.h * 0.08);
+        var ok = false;
+        if (bridge && bridge.cursorAt) { try { ok = bridge.cursorAt(tip[0], tip[1]); } catch (e) { } }
+        if (ok) { if (hl) hl.style.display = 'none'; return; }
         if (!hl) {
             hl = document.createElement('div');
             hl.id = 'mw-nav-highlight';
@@ -127,7 +146,6 @@
             document.head.appendChild(st);
             document.body.appendChild(hl);
         }
-        var b = sc.buttons[P.sel] || sc.buttons[0];
         var tl = toPage(b.x - b.w / 2 - 4, b.y - b.h / 2 - 4), br = toPage(b.x + b.w / 2 + 4, b.y + b.h / 2 + 4);
         hl.style.left = tl[0] + 'px'; hl.style.top = tl[1] + 'px';
         hl.style.width = (br[0] - tl[0]) + 'px'; hl.style.height = (br[1] - tl[1]) + 'px';
@@ -149,7 +167,7 @@
                 pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerdown' ? 1 : 0}));
         });
     }
-    function clickButton(b) { if (b) clickFrame(b.x, b.y); }
+    function clickButton(b) { if (b) { b = at(b); clickFrame(b.x, b.y); } }
     // a synthetic pointer is not a real one on Android (no mouse): Ruffle's pointer capture on it throws and the
     // click is lost. Capture failures are harmless, so they are ignored.
     ['setPointerCapture', 'releasePointerCapture'].forEach(function (m) {
@@ -197,6 +215,8 @@
                 return true;
             case 'ok':
                 clickButton(sc.buttons[P.sel]); return true;
+            case 'home':   // the stick had moved the cursor away: back to the first button
+                P.sel = P.sel0 || 0; place(); return true;
             case 'back':
                 if (sc.back !== undefined) clickButton(sc.buttons[sc.back]);
                 return true;

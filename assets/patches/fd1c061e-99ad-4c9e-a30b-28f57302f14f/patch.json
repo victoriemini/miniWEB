@@ -12,6 +12,7 @@
     {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey"},
     {"path": "main.swf", "swfpatch": "main-hang.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main-keys-hang.swfpatch", "option": "responsive"},
+    {"path": "GUI_structure.xml", "option": "responsive", "replace": {"<asset id=\"ScreenWin_inter_content\">": "<asset id=\"ScreenWin_inter_content\"><name>mwHang_156.75_37.25</name>", "<asset id=\"ScreenWin_inter_content_goal\">": "<asset id=\"ScreenWin_inter_content_goal\"><name>mwHang_244.65_37.25</name>", "<asset id=\"ScreenLose_desc_container_txt\">": "<asset id=\"ScreenLose_desc_container_txt\"><name>mwHang_162.3_37.25</name>", "<asset id=\"ScreenFinalWin_inter_txt_win\">": "<asset id=\"ScreenFinalWin_inter_txt_win\"><name>mwHang_181.05_37.25</name>"}},
     {"path": "strings.xml", "option": "instructions", "needs": "space", "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}},
     {"path": "strings/strings.xml", "option": "instructions", "needs": "space", "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}}
   ],

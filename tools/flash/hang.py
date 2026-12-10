@@ -8,6 +8,10 @@
 - "fill": sprite ids (comma-separated) -> {top, bottom, left, right} colours: a shape at depth 1 (behind the screen's
   background; the sprite's layers move one depth up if needed) fills everything outside the 600x400 frame with the
   colour of that edge;
+- "hangLayers": sprite id -> original depths: those layers (e.g. a banner hanging under the plate) are named like
+  the plates, so they keep their distance to the plate;
+- "patch": sprite id -> [[depth, x0, y0, x1, y1, "rrggbb"]]: flat rectangles at free original depths, scaled like
+  the "fit" layers, to plug holes in the art that a moved button used to cover;
 - "fit": sprite id -> original depths: those layers (a screen's scenery, scale 1) are named mwFit_<x>_<y>; the hook
   scales them to cover the stage (characters and logos on other layers keep their size);
 - "blur": sprite id -> {scale, blur, passes, layers, cache}: below the art (above the fill), a copy of the sprite's art
@@ -191,6 +195,8 @@ def main(src, dst, spec_path):
     shifts = {int(k): v for k, v in spec.get('shift', {}).items()}
     blurs = {int(k): v for k, v in spec.get('blur', {}).items()}
     fits = {int(k): set(v) for k, v in spec.get('fit', {}).items()}
+    patches = {int(k): v for k, v in spec.get('patch', {}).items()}
+    hangl = {int(k): set(v) for k, v in spec.get('hangLayers', {}).items()}
     drop = spec.get('drop', 0)
     hang = set(spec.get('hang', [])); skip = set(spec.get('hangSkip', [])); titles = set(spec.get('titles', []))
     d = swf.load(src); hd, o = swf.header(d)
@@ -205,7 +211,9 @@ def main(src, dst, spec_path):
         for c, b in inner_tags(body):
             if c in (26, 70):
                 pl = Place(c, b)
-                if cid in fits and pl.depth in fits[cid] and pl.char is not None and pl.name is None and pl.matrix is not None:
+                if cid in hangl and pl.depth in hangl[cid] and pl.char is not None and pl.name is None and pl.matrix is not None:
+                    pl.name = hang_name(pl.matrix['ty'], drop); log.append('#%d: layer %d #%d -> %s' % (cid, pl.depth, pl.char, pl.name)); c, b = pl.encode()
+                elif cid in fits and pl.depth in fits[cid] and pl.char is not None and pl.name is None and pl.matrix is not None:
                     pl.name = 'mwFit_%s_%s' % (num(pl.matrix['tx'] / 20), num(pl.matrix['ty'] / 20))
                     log.append('#%d: fit #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
                 elif pl.char in cover and pl.matrix is not None:
@@ -263,6 +271,14 @@ def main(src, dst, spec_path):
                 new_inner = moved
             new_inner[0:0] = [mk(d + 1) for d, mk in enumerate(under)]
             changed = True
+        for dep, x0, y0, x1, y1, col in patches.get(cid, []):
+            # a flat rectangle at a free (original) depth, named to scale with the screen's art: it plugs a hole in the
+            # art that the original layout covered with a button
+            dep += len(under) if any(Place(c, b).depth <= len(under) for c, b in inner_tags(body) if c in (26, 70)) else 0
+            sid = next_id; next_id += 1; pre += rect_shape(sid, [(x0, y0, x1, y1, col)])
+            at = next(i for i, (c, b) in enumerate(new_inner) if c == 1)
+            new_inner.insert(at, (26, bytes([0x22]) + struct.pack('<HH', dep, sid) + b'mwFit_0_0\0'))
+            log.append('#%d: patch #%d at depth %d %s' % (cid, sid, dep, col)); changed = True
         if not changed:
             out += rawtag; continue
         nb = struct.pack('<HH', cid, fc) + b''.join(tag(c, b) for c, b in new_inner)

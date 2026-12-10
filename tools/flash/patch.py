@@ -78,7 +78,7 @@ def hook_code(pool, event, args):
 
 OPS0 = {'getlocal0': 0xd0, 'getlocal1': 0xd1, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
         'divide': 0xa3, 'returnvalue': 0x48, 'returnvoid': 0x47, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
-        'convert_d': 0x75, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad}
+        'convert_d': 0x75, 'convert_s': 0x70, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad}
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
 OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f}
 OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17, 'ifne': 0x14}
@@ -86,7 +86,7 @@ OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x1
 def assemble(pool, ops, traitmn=None):
     """Tiny AVM2 assembler: ops like "getlocal0", ["getproperty", "stage"], ["getlex", "pkg::Name"],
     ["callproperty", "name", n], ["pushshort", 400], ["pushbyte", -2], ["getlocal", 4], ["setlocal", 4],
-    ["iffalse", "L1"], ["label", "L1"].
+    ["iffalse", "L1"], ["label", "L1"]. A hook's "locals": n makes room for local registers up to n - 1.
     Returns (code, max_stack_estimate)."""
     def mn(name):
         if name.startswith('@'): return traitmn[name[1:]]   # the patched class's own member (private/protected too)
@@ -111,7 +111,7 @@ def assemble(pool, ops, traitmn=None):
     return bytes(out), 12
 
 def patch_abc(a, hooks, log):
-    pool = Pool(a); edits = {}
+    pool = Pool(a); edits = {}; locs = {}   # locs: method -> local registers the injected code needs
     for i, cname, sup in swf.classes(a):
         ins = a.inst[i]
         ms = [('<init>', ins['iinit'])] + [(swf.mname(a, t[1]), t[2]) for t in ins['traits'] if t[0] in ('method', 'getter', 'setter')]
@@ -122,7 +122,9 @@ def patch_abc(a, hooks, log):
                     if 'code' in h:
                         traitmn = {swf.mname(a, t[1]): t[1] for t in ins['traits']}
                         c, stk = assemble(pool, h['code'], traitmn); prev = edits.get(mi, (b'', 0))
-                        edits[mi] = (prev[0] + c, max(prev[1], stk)); log.append(cname + '.' + mn + ' code'); continue
+                        edits[mi] = (prev[0] + c, max(prev[1], stk)); log.append(cname + '.' + mn + ' code')
+                        if h.get('locals'): locs[mi] = max(locs.get(mi, 0), h['locals'])
+                        continue
                     if 'callbacks' in h:
                         traitmn = {swf.mname(a, t[1]): t[1] for t in ins['traits']}
                         ei = pool.qname('flash.external', 'ExternalInterface'); add = pool.qname('', 'addCallback')
@@ -144,7 +146,7 @@ def patch_abc(a, hooks, log):
         at = 2 if code[:2] == b'\xd0\x30' else 0     # after "getlocal0; pushscope"
         newcode = code[:at] + pre + code[at:]
         out += b[pos:bd['start']]
-        out += u30(mi) + u30(bd['ms'] + stk) + u30(bd['ls']) + u30(bd['isd']) + u30(bd['msd']) + u30(len(newcode)) + newcode
+        out += u30(mi) + u30(bd['ms'] + stk) + u30(max(bd['ls'], locs.get(mi, 0))) + u30(bd['isd']) + u30(bd['msd']) + u30(len(newcode)) + newcode
         out += u30(len(bd['exc']))
         for f, t, tg, et, vn in bd['exc']:
             sh = lambda x: x + len(pre) if x >= at else x

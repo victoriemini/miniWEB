@@ -4,6 +4,14 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.10
+
+- Fight-O-Sphere em telas mais altas que o jogo: os botões ganham espaço. PLAY do título, SKIP da história, PLAY da introdução da fase, CLOSE do How to play e os botões da vitória, da derrota e do final descem aos poucos até 1:1. O PLAY do título também vai para a direita até 16:9.
+- Nas telas de vitória, derrota, final e How to play, o quadro com os textos acompanha a placa com correntes; textos, placar e setas acompanham o quadro.
+- História: some a faixa vermelha embaixo do botão SKIP.
+- How to play: a tecla do botão remapeado (por exemplo A) é igual às teclas de seta, com a letra amarela em negrito.
+- Navegação dos menus pelo controle: o cursor do miniWEB aponta para o botão selecionado e o jogo mostra o destaque do próprio botão, no lugar do quadro amarelo. O analógico (ou R2) move o cursor a partir dali e A clica onde ele estiver; uma direção do D-pad volta o cursor para o primeiro botão da tela.
+
 ## 0.15.9
 
 - Fight-O-Sphere: no título e na história, o cenário original (sem personagens, logo e botões) cresce até preencher a tela, de 16:9 a 1:1, no lugar do desfoque e da cor lisa.

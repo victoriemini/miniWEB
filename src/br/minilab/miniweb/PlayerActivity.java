@@ -116,10 +116,12 @@ public class PlayerActivity extends Activity {
     private volatile boolean cursorEnabled = false;
     private View cursor;
     private float cx = -1, cy = -1;
+    // pack menus: the cursor marks the selected button; once the stick moves it, it is free until the next D-pad press
+    private boolean cursorFree;
     private boolean cursorPressed = false;
     private long cursorDownAt = 0, lastFrame = 0;
     private final Runnable cursorMover = this::cursorMover;
-    private final Runnable hideCursor = () -> { if (cursor != null && !cursorPressed) cursor.setVisibility(View.GONE); };
+    private final Runnable hideCursor = () -> { if (cursor != null && !cursorPressed && !(this.patchMenu && patchNav())) cursor.setVisibility(View.GONE); };
     private boolean hatUp, hatDown, hatLeft, hatRight, triggerClick, cursorMoving;
     // game patch pack (GamePatch): its page script reports the screen shown; on a menu screen the gamepad navigates
     private volatile GamePatch pack;
@@ -1512,7 +1514,9 @@ public class PlayerActivity extends Activity {
                 boolean was = patchMenu;
                 patchScene = name == null ? "" : name;
                 patchMenu = menu;
+                cursorFree = false;
                 if (menu && !was) releaseKeys();
+                if (!menu && cursor != null && !cursorPressed) cursor.setVisibility(View.GONE);
             });
         }
 
@@ -1520,6 +1524,27 @@ public class PlayerActivity extends Activity {
         @JavascriptInterface
         public void tap(float x, float y) {
             ui.post(() -> tapPage(x, y));
+        }
+
+        /**
+         * Pack script: puts the stick cursor on a page point (CSS pixels), the selected button of a menu, and moves
+         * the game's pointer there (its buttons show their hover state). False when the game has no stick cursor.
+         */
+        @JavascriptInterface
+        public boolean cursorAt(float x, float y) {
+            if (!cursorEnabled) return false;
+            ui.post(() -> {
+                if (web == null || paused || !gameRunning || cursorPressed) return;
+                float d = getResources().getDisplayMetrics().density;
+                cx = Math.max(0, Math.min(web.getWidth() - 1, x * d));
+                cy = Math.max(0, Math.min(web.getHeight() - 1, y * d));
+                cursorFree = false;
+                placeCursor();
+                cursor.setVisibility(View.VISIBLE);
+                ui.removeCallbacks(hideCursor);
+                sendMouse(MotionEvent.ACTION_HOVER_MOVE);
+            });
+            return true;
         }
 
         @JavascriptInterface
@@ -1982,6 +2007,17 @@ public class PlayerActivity extends Activity {
 
     private void nav(String action) {
         if (action == null || web == null) return;
+        if (cursorFree && patchMenu) {
+            if ("ok".equals(action)) {   // A clicks where the free cursor is
+                float d = getResources().getDisplayMetrics().density;
+                tapPage(cx / d, cy / d);
+                return;
+            }
+            if (action.matches("up|down|left|right")) {
+                action = "home";   // the D-pad brings the cursor back to the screen's first button
+                cursorFree = false;
+            }
+        }
         Log.d(TAG, "patch: nav " + action + " on " + patchScene);
         DebugLog.log("PATCH", "nav " + action + " on " + patchScene);
         web.evaluateJavascript("window.__mwNav&&window.__mwNav('" + action + "')", null);
@@ -2187,6 +2223,7 @@ public class PlayerActivity extends Activity {
         cy = Math.max(0, Math.min(web.getHeight() - 1, cy + Math.signum(ay) * ay * ay * v * dt));
         placeCursor();
         showCursor();
+        if (patchMenu) cursorFree = true;
         sendMouse(cursorPressed ? MotionEvent.ACTION_MOVE : MotionEvent.ACTION_HOVER_MOVE);
         ui.postDelayed(cursorMover, 16);
     }
