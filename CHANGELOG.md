@@ -4,6 +4,10 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.5
+
+- No Android 12 ou mais novo, depois da primeira atualização feita pelo app, as próximas instalam sem pedir confirmação de novo.
+
 ## 0.15.4
 
 - Janela de novidades da atualização mais limpa: sem marcas de formatação nem a linha técnica do SHA-256.
