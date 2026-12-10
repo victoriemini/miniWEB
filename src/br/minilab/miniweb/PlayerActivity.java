@@ -1133,7 +1133,7 @@ public class PlayerActivity extends Activity {
                 DebugLog.log("APP", "page loaded " + url);
                 if (url != null && url.endsWith(BOOT)) return;
                 gameRunning = true;
-                pad.setGame(pack != null ? pack.json.optJSONObject("touchPad") : null);   // the game's own layout
+                pad.setGame(pack != null ? pack.json.optJSONObject("touchPad") : null, pack != null ? pack.id : null);   // the game's own layout
                 updatePad();
                 if (!inputAnnounced) announceInput();
                 notifyInputMode();
@@ -1657,6 +1657,12 @@ public class PlayerActivity extends Activity {
     }
 
     private class Bridge {
+        /** Pack script: state of the game's on-screen gamepad for this screen (touchPad "states"); "" = all. */
+        @JavascriptInterface
+        public void padState(String name) {
+            ui.post(() -> { if (pad != null) pad.setState(name); });
+        }
+
         /** Pack script: "gamepad", "keyboard" (keyboard and mouse) or "touch" (on-screen gamepad only). Changes
          *  arrive in window.__miniwebInput(mode, name, family). */
         @JavascriptInterface

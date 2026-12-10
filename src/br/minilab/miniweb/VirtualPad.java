@@ -29,7 +29,12 @@ import java.util.Set;
  * (8 directions, diagonals press two keys) and a pressed control whose touch area grows while held.
  *
  * A game's patch can bring its own layout (patch.json "touchPad": "landscape" / "portrait" in the same format, and
- * "send": {"B": "DPAD_UP"} to make a button act as another one), as RetroArch overlays per game.
+ * "send": {"B": "DPAD_UP"} to make a button act as another one), as RetroArch overlays per game. It can also have
+ * states, switched by its page script for each screen of the game (MiniWebPad.padState(name)):
+ * "states": {"name": {"show": ["DPAD", "A"], "icons": {"A": "check"}}}, "state": "first state". A control left out
+ * of the state fades away and takes no touch (only after the finger on it lets go); a button with an icon shows it
+ * instead of its letter. Icons are outline SVGs: the pack's icons/&lt;name&gt;.svg, else assets/pad/icons/&lt;name&gt;.svg
+ * (Tabler Icons). An unknown state shows every control with its letter.
  *
  * Each touch becomes the key code a physical gamepad sends (KEYCODE_BUTTON_A, KEYCODE_DPAD_UP...): the player handles
  * it like the real gamepad (per-game mapping, patches, menus). Multi-touch: every finger is tracked on its own; a key
@@ -51,16 +56,26 @@ final class VirtualPad extends View {
         final boolean dpad;
         final int key;          // button: key code or MENU
         final String label;
+        final String name;      // "DPAD" or the key name of patch.json ("A", "START"...)
         final boolean round;
         final RectF r = new RectF();   // drawing; the touch area is this scaled by hitScale (holdScale when held)
+        float alpha = 1;        // fades toward 0 when the state hides it
+        String icon;            // icon of the current state, or null (the letter)
 
-        Control(boolean dpad, int key, String label, boolean round) {
+        Control(boolean dpad, int key, String label, String name, boolean round) {
             this.dpad = dpad;
             this.key = key;
             this.label = label;
+            this.name = name;
             this.round = round;
         }
     }
+
+    private static final long FADE_MS = 150;
+    private JSONObject state;        // current state of the game's touchPad, or null (every control, letters)
+    private String packId;           // the game's pack folder, for its own icons
+    private final Map<String, SvgIcon> icons = new HashMap<>();
+    private long lastFrame;
 
     private final Listener listener;
     private final float density;
@@ -98,11 +113,15 @@ final class VirtualPad extends View {
         }
     }
 
-    /** The game patch's layout ("touchPad" of patch.json), or null for the default one. */
-    void setGame(JSONObject touchPad) {
-        if (touchPad == game) return;
+    /** The game patch's layout ("touchPad" of patch.json), or null for the default one; starts at its "state". */
+    void setGame(JSONObject touchPad, String pack) {
         releaseAll();
         game = touchPad;
+        packId = pack;
+        icons.clear();
+        state = null;
+        JSONObject st = touchPad != null ? touchPad.optJSONObject("states") : null;
+        if (st != null) state = st.optJSONObject(touchPad.optString("state"));
         send.clear();
         JSONObject m = touchPad != null ? touchPad.optJSONObject("send") : null;
         if (m != null) {
@@ -113,7 +132,62 @@ final class VirtualPad extends View {
             }
         }
         build(getWidth(), getHeight());
+        for (Control c : controls) c.alpha = shown(c) ? 1 : 0;   // no fade when the game opens
         invalidate();
+    }
+
+    /** The pack script names the screen's state; unknown or empty = every control with its letter. */
+    void setState(String name) {
+        JSONObject st = game != null ? game.optJSONObject("states") : null;
+        JSONObject now = st != null && name != null ? st.optJSONObject(name) : null;
+        if (now == state) return;
+        state = now;
+        applyIcons();
+        lastFrame = 0;
+        invalidate();
+    }
+
+    private void applyIcons() {
+        JSONObject ic = state != null ? state.optJSONObject("icons") : null;
+        for (Control c : controls) {
+            String n = ic != null ? ic.optString(c.name, "") : "";
+            c.icon = n.isEmpty() || icon(n) == null ? null : n;
+        }
+    }
+
+    /** Is the control part of the current state? (no state: all are) */
+    private boolean inState(Control c) {
+        if (state == null) return true;
+        JSONArray show = state.optJSONArray("show");
+        if (show == null) return true;
+        for (int i = 0; i < show.length(); i++) if (c.name.equals(show.optString(i))) return true;
+        return false;
+    }
+
+    /** Shown: in the state, or still under a finger (it hides only after the finger lets go). */
+    private boolean shown(Control c) {
+        if (inState(c)) return true;
+        for (Map.Entry<Integer, Control> f : fingerOwner.entrySet()) if (f.getValue() == c) return true;
+        if (!c.dpad) for (Set<Integer> k : fingers.values()) if (k.contains(c.key)) return true;
+        return false;
+    }
+
+    private SvgIcon icon(String name) {
+        if (!name.matches("[a-z0-9-]+")) return null;
+        if (icons.containsKey(name)) return icons.get(name);
+        SvgIcon r = null;
+        String[] where = packId != null ? new String[]{"patches/" + packId + "/icons/", "pad/icons/"} : new String[]{"pad/icons/"};
+        for (String dir : where) {
+            try (InputStream in = getContext().getAssets().open(dir + name + ".svg")) {
+                r = SvgIcon.parse(new String(Library.readBytes(in), StandardCharsets.UTF_8));
+                break;
+            } catch (Exception ignored) {
+                // not in this folder
+            }
+        }
+        if (r == null) Log.w(TAG, "pad: icon not found: " + name);
+        icons.put(name, r);
+        return r;
     }
 
     /** Camera cutout at the top, in dp: the portrait game square starts below it (same rule as patch.js). */
@@ -182,34 +256,36 @@ final class VirtualPad extends View {
             String type = o.optString("type");
             if (type.equals("dpad")) {
                 float r = (float) o.optDouble("r", 0.16) * u;
-                Control c = new Control(true, 0, "", true);
+                Control c = new Control(true, 0, "", "DPAD", true);
                 c.r.set(cx - r, cy - r, cx + r, cy + r);
                 controls.add(c);
             } else if (type.equals("abxy")) {   // RetroArch's abxy_area: four round buttons in a diamond
                 float r = (float) o.optDouble("r", 0.17) * u, off = r * 0.62f, br = r * 0.36f;
-                addRound("A", KeyEvent.KEYCODE_BUTTON_A, cx, cy + off, br);
-                addRound("B", KeyEvent.KEYCODE_BUTTON_B, cx + off, cy, br);
-                addRound("X", KeyEvent.KEYCODE_BUTTON_X, cx - off, cy, br);
-                addRound("Y", KeyEvent.KEYCODE_BUTTON_Y, cx, cy - off, br);
+                addRound("A", "A", KeyEvent.KEYCODE_BUTTON_A, cx, cy + off, br);
+                addRound("B", "B", KeyEvent.KEYCODE_BUTTON_B, cx + off, cy, br);
+                addRound("X", "X", KeyEvent.KEYCODE_BUTTON_X, cx - off, cy, br);
+                addRound("Y", "Y", KeyEvent.KEYCODE_BUTTON_Y, cx, cy - off, br);
             } else if (type.equals("button")) {
                 String k = o.optString("key");
                 int code = keyCode(k);
                 if (code == 0) continue;
                 String label = k.equals("MENU") ? "≡" : k;
                 if (o.optString("shape").equals("round")) {
-                    addRound(label, code, cx, cy, (float) o.optDouble("r", 0.05) * u);
+                    addRound(label, k, code, cx, cy, (float) o.optDouble("r", 0.05) * u);
                 } else {
                     float bw = (float) o.optDouble("w", 0.2) * u / 2, bh = (float) o.optDouble("h", 0.08) * u / 2;
-                    Control c = new Control(false, code, label, false);
+                    Control c = new Control(false, code, label, k, false);
                     c.r.set(cx - bw, cy - bh, cx + bw, cy + bh);
                     controls.add(c);
                 }
             }
         }
+        applyIcons();
+        for (Control c : controls) c.alpha = shown(c) ? 1 : 0;
     }
 
-    private void addRound(String label, int code, float x, float y, float r) {
-        Control c = new Control(false, code, label, true);
+    private void addRound(String label, String name, int code, float x, float y, float r) {
+        Control c = new Control(false, code, label, name, true);
         c.r.set(x - r, y - r, x + r, y + r);
         controls.add(c);
     }
@@ -218,22 +294,56 @@ final class VirtualPad extends View {
 
     @Override
     protected void onDraw(Canvas cv) {
-        int base = Math.round(255 * opacity);
+        long now = android.os.SystemClock.uptimeMillis();
+        float step = lastFrame == 0 ? 0.25f : Math.min(1f, (now - lastFrame) / (float) FADE_MS);
+        lastFrame = now;
+        boolean fading = false;
         for (Control c : controls) {
+            float target = shown(c) ? 1 : 0;
+            if (c.alpha != target) {
+                c.alpha = target > c.alpha ? Math.min(target, c.alpha + step) : Math.max(target, c.alpha - step);
+                fading |= c.alpha != target;
+            }
+            if (c.alpha <= 0) continue;
+            int base = Math.round(255 * opacity * c.alpha);
             if (c.dpad) {
                 drawDpad(cv, c, base);
                 continue;
             }
             boolean on = isHeld(c.key);
             fill.setColor(Color.argb(on ? Math.min(255, base * 2) : base * 35 / 100, 255, 255, 255));
-            stroke.setColor(Color.argb(on ? 255 : base * 80 / 100, 255, 255, 255));
+            stroke.setColor(Color.argb(on ? Math.round(255 * c.alpha) : base * 80 / 100, 255, 255, 255));
             float rr = c.round ? c.r.height() / 2 : c.r.height() * 0.45f;
             cv.drawRoundRect(c.r, rr, rr, fill);
             cv.drawRoundRect(c.r, rr, rr, stroke);
-            text.setColor(on ? Color.rgb(20, 16, 28) : Color.argb(Math.min(255, base * 3 / 2), 255, 255, 255));
-            text.setTextSize(c.label.length() > 2 ? c.r.height() * 0.42f : c.r.height() * 0.5f);
-            cv.drawText(c.label, c.r.centerX(), c.r.centerY() - (text.descent() + text.ascent()) / 2, text);
+            int ink = on ? Color.argb(Math.round(255 * c.alpha), 20, 16, 28) : Color.argb(Math.min(255, base * 3 / 2), 255, 255, 255);
+            SvgIcon ic = c.icon != null ? icons.get(c.icon) : null;
+            if (ic != null) {
+                drawIcon(cv, ic, c.r, ink);
+            } else {
+                text.setColor(ink);
+                text.setTextSize(c.label.length() > 2 ? c.r.height() * 0.42f : c.r.height() * 0.5f);
+                cv.drawText(c.label, c.r.centerX(), c.r.centerY() - (text.descent() + text.ascent()) / 2, text);
+            }
         }
+        if (fading) postInvalidateOnAnimation(); else lastFrame = 0;
+    }
+
+    private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Outline icon centered on the button, about half its height, stroke 2 in a 24-unit viewBox as Tabler draws it. */
+    private void drawIcon(Canvas cv, SvgIcon ic, RectF r, int color) {
+        float side = Math.min(r.width(), r.height()) * 0.56f, s = side / ic.size;
+        iconPaint.setStyle(Paint.Style.STROKE);
+        iconPaint.setStrokeCap(Paint.Cap.ROUND);
+        iconPaint.setStrokeJoin(Paint.Join.ROUND);
+        iconPaint.setStrokeWidth(2 * ic.size / 24f);
+        iconPaint.setColor(color);
+        cv.save();
+        cv.translate(r.centerX() - side / 2, r.centerY() - side / 2);
+        cv.scale(s, s);
+        cv.drawPath(ic.path, iconPaint);
+        cv.restore();
     }
 
     private void drawDpad(Canvas cv, Control c, int base) {
@@ -277,6 +387,7 @@ final class VirtualPad extends View {
         double bestD = Double.MAX_VALUE;
         for (Control c : controls) {
             boolean h = !c.dpad && holding != null && holding.contains(c.key);
+            if (!h && !inState(c)) continue;   // a control the state hides takes no new touch
             if (!hits(c, x, y, h)) continue;
             double d = Math.hypot((x - c.r.centerX()) / c.r.width(), (y - c.r.centerY()) / c.r.height());
             if (h) d -= 1;   // the button already held wins ties: no flicker between neighbors
