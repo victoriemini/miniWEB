@@ -4,6 +4,13 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.11
+
+- Cursor do controle como um mouse de verdade: vira mãozinha sobre o que é clicável e os botões do jogo acendem (com o som de hover) quando o cursor passa por cima, inclusive na seleção de fases e ao navegar pelo D-pad.
+- Corrigido: o hover do cursor não chegava aos jogos quando algum serviço de acessibilidade do aparelho estava ativo (por exemplo, a barra lateral do Game Assistant do Retroid).
+- Fight-O-Sphere, tela de carregamento da fase: o cursor só aparece quando o carregamento termina e o botão mostra PLAY. O medalhão com a figura e as informações acompanha a placa com correntes, como os quadros das outras telas.
+- How to play: a letra A fica centralizada na tecla.
+
 ## 0.15.10
 
 - Fight-O-Sphere em telas mais altas que o jogo: os botões ganham espaço. PLAY do título, SKIP da história, PLAY da introdução da fase, CLOSE do How to play e os botões da vitória, da derrota e do final descem aos poucos até 1:1. O PLAY do título também vai para a direita até 16:9.

@@ -246,7 +246,7 @@
    ],
    [
     "pushstring",
-    "|ScreenTc_inter.btnPlay=426.3,318.3,40,50,0|ScreenIntro_inter.btnSkip=219.35,328.6,0,40,0|ScreenTCLevel_inter.mcLevelLoader=217.95,344.45,0,45,0|MenuScreen_helpInter.btnClose=220.6,332.55,0,35,0|MenuScreen_helpInter.mcHelpPages=0,0,0,0,1|MenuScreen_helpInter.btnLeft=40.25,224.3,0,0,1|MenuScreen_helpInter.btnRight=557.65,222.65,0,0,1|ScreenWin_inter.btnHome=118.15,330.2,0,45,0|ScreenWin_inter.btnPlayAgain=302.95,329.15,0,45,0|ScreenWin_inter.txtScore=191.05,245,0,0,1|ScreenWin_inter.txtGoal=314.05,245,0,0,1|ScreenLose_inter.btnTryAgain=311.9,329.3,0,45,0|ScreenLose_inter.btnHome=117.6,331.3,0,45,0|ScreenFinalWin_inter.btnHome=220.25,330,0,45,0|"
+    "|ScreenTc_inter.btnPlay=426.3,318.3,40,50,0|ScreenIntro_inter.btnSkip=219.35,328.6,0,40,0|ScreenTCLevel_inter.mcLevelLoader=217.95,344.45,0,45,0|MenuScreen_helpInter.btnClose=220.6,332.55,0,35,0|MenuScreen_helpInter.mcHelpPages=0,0,0,0,1|MenuScreen_helpInter.btnLeft=40.25,224.3,0,0,1|MenuScreen_helpInter.btnRight=557.65,222.65,0,0,1|ScreenTCLevel_inter.txtNbPerfect=298,262.2,0,0,1|ScreenTCLevel_inter.mwTxtX=268.1,261.6,0,0,1|ScreenTCLevel_inter.mwTxtCollect=225.95,298.7,0,0,1|ScreenWin_inter.btnHome=118.15,330.2,0,45,0|ScreenWin_inter.btnPlayAgain=302.95,329.15,0,45,0|ScreenWin_inter.txtScore=191.05,245,0,0,1|ScreenWin_inter.txtGoal=314.05,245,0,0,1|ScreenLose_inter.btnTryAgain=311.9,329.3,0,45,0|ScreenLose_inter.btnHome=117.6,331.3,0,45,0|ScreenFinalWin_inter.btnHome=220.25,330,0,45,0|"
    ],
    [
     "pushstring",
@@ -311,7 +311,7 @@
    ],
    [
     "pushstring",
-    "|ScreenTc_inter.btnPlay=426.3,318.3,40,50,0|ScreenIntro_inter.btnSkip=219.35,328.6,0,40,0|ScreenTCLevel_inter.mcLevelLoader=217.95,344.45,0,45,0|MenuScreen_helpInter.btnClose=220.6,332.55,0,35,0|MenuScreen_helpInter.mcHelpPages=0,0,0,0,1|MenuScreen_helpInter.btnLeft=40.25,224.3,0,0,1|MenuScreen_helpInter.btnRight=557.65,222.65,0,0,1|ScreenWin_inter.btnHome=118.15,330.2,0,45,0|ScreenWin_inter.btnPlayAgain=302.95,329.15,0,45,0|ScreenWin_inter.txtScore=191.05,245,0,0,1|ScreenWin_inter.txtGoal=314.05,245,0,0,1|ScreenLose_inter.btnTryAgain=311.9,329.3,0,45,0|ScreenLose_inter.btnHome=117.6,331.3,0,45,0|ScreenFinalWin_inter.btnHome=220.25,330,0,45,0|"
+    "|ScreenTc_inter.btnPlay=426.3,318.3,40,50,0|ScreenIntro_inter.btnSkip=219.35,328.6,0,40,0|ScreenTCLevel_inter.mcLevelLoader=217.95,344.45,0,45,0|MenuScreen_helpInter.btnClose=220.6,332.55,0,35,0|MenuScreen_helpInter.mcHelpPages=0,0,0,0,1|MenuScreen_helpInter.btnLeft=40.25,224.3,0,0,1|MenuScreen_helpInter.btnRight=557.65,222.65,0,0,1|ScreenTCLevel_inter.txtNbPerfect=298,262.2,0,0,1|ScreenTCLevel_inter.mwTxtX=268.1,261.6,0,0,1|ScreenTCLevel_inter.mwTxtCollect=225.95,298.7,0,0,1|ScreenWin_inter.btnHome=118.15,330.2,0,45,0|ScreenWin_inter.btnPlayAgain=302.95,329.15,0,45,0|ScreenWin_inter.txtScore=191.05,245,0,0,1|ScreenWin_inter.txtGoal=314.05,245,0,0,1|ScreenLose_inter.btnTryAgain=311.9,329.3,0,45,0|ScreenLose_inter.btnHome=117.6,331.3,0,45,0|ScreenFinalWin_inter.btnHome=220.25,330,0,45,0|"
    ],
    [
     "getlocal",
@@ -1178,5 +1178,11 @@
    ]
   ],
   "locals": 7
+ },
+ {
+  "class": "\\.ScreenTCLevelInterS$",
+  "method": "endLoading",
+  "event": "levelReady",
+  "note": "the level is loaded: the PLAY button can be clicked (the navigation cursor shows up then)"
  }
 ]

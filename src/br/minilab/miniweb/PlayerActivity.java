@@ -183,7 +183,15 @@ public class PlayerActivity extends Activity {
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(Color.BLACK);
 
-        web = new WebView(this);
+        web = new WebView(this) {
+            // An accessibility service (e.g. the Retroid's Game Assistant sidebar) makes Chromium build its
+            // accessibility tree, and then it takes the mouse hover for "explore by touch": the stick cursor's
+            // hover never reaches the game. The movie is a canvas with nothing to read, so the tree is not exposed.
+            @Override
+            public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
+                return null;
+            }
+        };
         web.setBackgroundColor(Color.BLACK);
         setupWebView();
         screen.addView(web, new FrameLayout.LayoutParams(-1, -1));
@@ -945,6 +953,9 @@ public class PlayerActivity extends Activity {
         s.setBlockNetworkLoads(true);
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
+        // the stick cursor is a mouse for the page: without this, mouse moves fade in the WebView's scroll bars
+        web.setVerticalScrollBarEnabled(false);
+        web.setHorizontalScrollBarEnabled(false);
         web.addJavascriptInterface(new Bridge(), "MiniWebPad");
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -1535,6 +1546,11 @@ public class PlayerActivity extends Activity {
             if (!cursorEnabled) return false;
             ui.post(() -> {
                 if (web == null || paused || !gameRunning || cursorPressed) return;
+                if (x < 0) {   // no button to point at yet (e.g. the level is still loading)
+                    cursorFree = false;
+                    cursor.setVisibility(View.GONE);
+                    return;
+                }
                 float d = getResources().getDisplayMetrics().density;
                 cx = Math.max(0, Math.min(web.getWidth() - 1, x * d));
                 cy = Math.max(0, Math.min(web.getHeight() - 1, y * d));
@@ -1542,9 +1558,23 @@ public class PlayerActivity extends Activity {
                 placeCursor();
                 cursor.setVisibility(View.VISIBLE);
                 ui.removeCallbacks(hideCursor);
+                // Chromium drops a move to the same point, and the game only checks what is under the mouse when it
+                // moves: a 1 px step first, so a button that just appeared under the cursor lights up
+                cx += cx >= 1 ? -1 : 1;
+                sendMouse(MotionEvent.ACTION_HOVER_MOVE);
+                cx = Math.max(0, Math.min(web.getWidth() - 1, x * d));
                 sendMouse(MotionEvent.ACTION_HOVER_MOVE);
             });
             return true;
+        }
+
+        /** Pack script: the game shows a hand over its buttons (Ruffle's pointer cursor); the stick cursor follows. */
+        @JavascriptInterface
+        public void cursorHand(boolean hand) {
+            ui.post(() -> {
+                if (cursor instanceof CursorArrow) ((CursorArrow) cursor).setHand(hand);
+                placeCursor();
+            });
         }
 
         @JavascriptInterface
@@ -2207,8 +2237,17 @@ public class PlayerActivity extends Activity {
     }
 
     private void placeCursor() {
-        cursor.setTranslationX(cx);
-        cursor.setTranslationY(cy);
+        // the view's hotspot (arrow tip, or the hand's fingertip) on the cursor point
+        CursorArrow a = cursor instanceof CursorArrow ? (CursorArrow) cursor : null;
+        cursor.setTranslationX(cx - (a != null ? a.hotX() : 0));
+        cursor.setTranslationY(cy - (a != null ? a.hotY() : 0));
+    }
+
+    /** The pack script gets the cursor position too: it moves the game's pointer itself (hover, hand cursor). */
+    private void pointerToPack() {
+        if (pack == null || web == null || cx < 0) return;
+        float d = getResources().getDisplayMetrics().density;
+        web.evaluateJavascript(String.format(java.util.Locale.ROOT, "window.__mwPointer&&__mwPointer(%.1f,%.1f)", cx / d, cy / d), null);
     }
 
     /** One movement frame: speed grows with the square of the tilt (precision near the center). */
@@ -2225,6 +2264,7 @@ public class PlayerActivity extends Activity {
         showCursor();
         if (patchMenu) cursorFree = true;
         sendMouse(cursorPressed ? MotionEvent.ACTION_MOVE : MotionEvent.ACTION_HOVER_MOVE);
+        if (!cursorPressed) pointerToPack();
         ui.postDelayed(cursorMover, 16);
     }
 
@@ -2254,10 +2294,16 @@ public class PlayerActivity extends Activity {
      * Move: mouse event (the game sees the pointer hover over buttons). Click and drag: touch event,
      * because the WebView ignores the button of a synthetic mouse (it expects ACTION_BUTTON_PRESS, which an app cannot build).
      */
+    private boolean hoverIn;   // the WebView got a HOVER_ENTER: Chromium sends mouse moves only after it
+
     private void sendMouse(int action) {
         if (cx < 0) return;
+        if (action == MotionEvent.ACTION_HOVER_MOVE && !hoverIn) {
+            hoverIn = true;
+            sendMouse(MotionEvent.ACTION_HOVER_ENTER);
+        }
         long t = android.os.SystemClock.uptimeMillis();
-        boolean hover = action == MotionEvent.ACTION_HOVER_MOVE;
+        boolean hover = action == MotionEvent.ACTION_HOVER_MOVE || action == MotionEvent.ACTION_HOVER_ENTER;
         MotionEvent.PointerProperties[] pp = {new MotionEvent.PointerProperties()};
         pp[0].id = 0;
         pp[0].toolType = hover ? MotionEvent.TOOL_TYPE_MOUSE : MotionEvent.TOOL_TYPE_FINGER;
@@ -2271,6 +2317,7 @@ public class PlayerActivity extends Activity {
                 hover ? InputDevice.SOURCE_MOUSE : InputDevice.SOURCE_TOUCHSCREEN, 0);
         if (hover) web.dispatchGenericMotionEvent(ev);
         else web.dispatchTouchEvent(ev);
+        if (action == MotionEvent.ACTION_UP) hoverIn = false;   // after a touch the mouse enters again
         ev.recycle();
     }
 
@@ -2282,10 +2329,26 @@ public class PlayerActivity extends Activity {
         return super.dispatchTouchEvent(e);
     }
 
-    /** White mouse arrow with a dark outline (the tip is at the top-left corner of the view). */
+    /**
+     * White mouse cursor with a dark outline: an arrow (tip at the top-left corner of the view) or, over a game's
+     * button, a pointing hand (fingertip near the top).
+     */
     private static final class CursorArrow extends View {
         private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Path arrow = new android.graphics.Path();
+        private final android.graphics.Path handPath = new android.graphics.Path();
+        private final android.graphics.Path handLines = new android.graphics.Path();
+        private boolean hand;
+
+        void setHand(boolean h) {
+            if (h == hand) return;
+            hand = h;
+            invalidate();
+        }
+
+        float hotX() { return (hand ? 9f : 1f) * getWidth() / 24f; }
+
+        float hotY() { return (hand ? 1.2f : 1f) * getWidth() / 24f; }
 
         CursorArrow(android.content.Context c) {
             super(c);
@@ -2305,18 +2368,46 @@ public class PlayerActivity extends Activity {
             arrow.lineTo(9 * k, 13.5f * k);
             arrow.lineTo(15.5f * k, 13.5f * k);
             arrow.close();
+            // pointing hand: the index finger up, three folded fingers, the thumb on the left
+            android.graphics.Path hp = handPath;
+            hp.reset();
+            hp.moveTo(7.5f * k, 3f * k);
+            hp.quadTo(9f * k, 0.6f * k, 10.5f * k, 3f * k);
+            hp.lineTo(10.5f * k, 10.2f * k);
+            hp.quadTo(12f * k, 8.6f * k, 13.5f * k, 10.4f * k);
+            hp.quadTo(15f * k, 9f * k, 16.5f * k, 11f * k);
+            hp.quadTo(18f * k, 9.8f * k, 19.5f * k, 12f * k);
+            hp.lineTo(19.5f * k, 17f * k);
+            hp.quadTo(19.5f * k, 22.5f * k, 15f * k, 22.8f * k);
+            hp.lineTo(10.8f * k, 22.8f * k);
+            hp.quadTo(8.2f * k, 22.8f * k, 6.6f * k, 20.2f * k);
+            hp.lineTo(3f * k, 14.6f * k);
+            hp.quadTo(2f * k, 12.6f * k, 4f * k, 12.3f * k);
+            hp.quadTo(5.6f * k, 12.3f * k, 7.5f * k, 14.6f * k);
+            hp.close();
+            handLines.reset();
+            for (float x : new float[]{13.5f, 16.5f}) {
+                handLines.moveTo(x * k, 11.2f * k);
+                handLines.lineTo(x * k, 14.5f * k);
+            }
         }
 
         @Override
         protected void onDraw(android.graphics.Canvas c) {
+            android.graphics.Path shape = hand ? handPath : arrow;
             paint.setStyle(android.graphics.Paint.Style.FILL);
             paint.setColor(Color.WHITE);
-            c.drawPath(arrow, paint);
+            c.drawPath(shape, paint);
             paint.setStyle(android.graphics.Paint.Style.STROKE);
             paint.setStrokeWidth(getWidth() / 16f);
             paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
             paint.setColor(Color.rgb(20, 16, 28));
-            c.drawPath(arrow, paint);
+            c.drawPath(shape, paint);
+            if (hand) {
+                paint.setStrokeWidth(getWidth() / 24f);
+                c.drawPath(handLines, paint);
+            }
         }
     }
 }

@@ -33,7 +33,7 @@ def rect(x0, x1, y0, y1):
     return bits([(n, 5)] + [(t, n) for t in v])
 
 ARROW, FACE = bytes.fromhex('f1c013ff'), bytes.fromhex('bf5400ff')
-LABEL_SIZE, LABEL_DY = 26, -6.5   # label font size (px) and its shift up, to centre it on the square key
+LABEL_SIZE, LABEL_DY = 26, -9   # label font size (px) and its shift up, to centre it on the square key
 
 def label(b):
     """EditText #264 with font #24 (the bold "Big Bimbo NC"), LABEL_SIZE px, a taller box moved up by LABEL_DY."""

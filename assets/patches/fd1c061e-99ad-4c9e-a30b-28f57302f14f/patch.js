@@ -8,6 +8,10 @@
  *   has its buttons (from GUI_structure.xml); the app's stick cursor points at the selected one (the game shows its
  *   hover state) and "ok" clicks it. Without the app (or its cursor), a highlight frame marks it. After the stick moved
  *   the cursor, the app sends "home": back to the screen's first button.
+ * - pointer: the app's cursor is a mouse for the page (hover events) and is reported here too
+ *   (window.__mwPointer(x, y), page pixels): after a touch Ruffle needs a pointerenter before mouse moves count again,
+ *   so the game gets its hover (buttons light up, with their sound); Ruffle's cursor style (pointer over buttons) goes
+ *   back to the app (MiniWebPad.cursorHand), which draws a hand.
  * Options (window.__mwPatchOpts): {responsive: bool, navigation: bool, ...} from the game settings.
  * Cheats: window.__mwCheat(callback, arg) calls the game's ExternalInterface callbacks (mwInvul, mwCoins, mwWin, mwLose).
  */
@@ -52,7 +56,7 @@
         title: {buttons: [B(508.5, 352.4, 168, 72, 40, 50)]},
         story: {buttons: [B(298.9, 361.7, 158, 66, 0, 40)], back: 0},
         levels: {buttons: [B(106.9, 246, 171, 279), B(302.9, 246, 171, 279), B(501.9, 246, 171, 279)], row: true, keep: true},
-        levelintro: {buttons: [B(300.1, 366.6, 168, 72, 0, 45)]},
+        levelintro: {buttons: [B(300.1, 366.6, 168, 72, 0, 45)], wait: true},   // PLAY appears when the level is loaded
         menu: {buttons: [B(300.1, 164.1, 284, 62), B(300.1, 237.7, 284, 54), B(300.1, 316.2, 284, 56)], back: 0, start: 0},
         help: {buttons: [B(301.5, 362.8, 166, 64, 0, 35)], back: 0, start: 0, left: B(52, 250.1, 37, 70, 0, 0, 1), right: B(545.9, 248.4, 37, 70, 0, 0, 1)},
         quit: {buttons: [B(207.8, 339.7, 156, 64), B(389.6, 339.9, 162, 68)], row: true, back: 1, initial: 1},
@@ -88,6 +92,7 @@
         P.scene = name;
         var sc = SCREENS[name];
         P.sel = P.sel0 = sc ? (name === 'levels' ? lastLevel : (sc.initial || 0)) : 0;
+        P.ready = !(sc && sc.wait);
         if (bridge && bridge.scene) { try { bridge.scene(name, !!sc); } catch (e) { } }
         place();
         // the buttons appear with the screen's transition: point at them again so the game sees the hover
@@ -103,6 +108,7 @@
             case 'showStory': setScene('story'); break;
             case 'showChoiceMenu': setScene('levels'); break;
             case 'showTCLevel': setScene('levelintro'); break;
+            case 'levelReady': P.ready = true; setTimeout(place, 250); setTimeout(place, 900); break;   // PLAY fades in
             case 'launchLevel': case 'retryLevel': case 'nextLevel':
                 setScene('game');
                 if (P.invul) setTimeout(function () { callback('mwInvul', true); }, 300);   // stays on across levels
@@ -128,13 +134,17 @@
     var hl = null;
     function place() {
         var sc = SCREENS[P.scene];
-        if (!opts.navigation || !sc) { if (hl) hl.style.display = 'none'; return; }
+        if (!opts.navigation || !sc || !P.ready) {
+            if (hl) hl.style.display = 'none';
+            if (bridge && bridge.cursorAt && sc && !P.ready) { try { bridge.cursorAt(-1, -1); } catch (e) { } }   // hidden
+            return;
+        }
         var b = at(sc.buttons[P.sel] || sc.buttons[0]);
         // the cursor's tip in the lower right part of the button, clear of its centered label
         var tip = toPage(b.x + b.w * 0.28, b.y + b.h * 0.08);
         var ok = false;
         if (bridge && bridge.cursorAt) { try { ok = bridge.cursorAt(tip[0], tip[1]); } catch (e) { } }
-        if (ok) { if (hl) hl.style.display = 'none'; return; }
+        if (ok) { if (hl) hl.style.display = 'none'; hoverAt(tip[0], tip[1]); return; }
         if (!hl) {
             hl = document.createElement('div');
             hl.id = 'mw-nav-highlight';
@@ -166,6 +176,41 @@
             c.dispatchEvent(new PointerEvent(t, {clientX: pt[0], clientY: pt[1], bubbles: true, composed: true, pointerId: 1,
                 pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerdown' ? 1 : 0}));
         });
+    }
+    // the game's pointer (hover) at a page point. Ruffle starts with the mouse out of the stage and takes it out again
+    // after every touch (the app's A button is a real tap): mouse moves change nothing until a pointerenter
+    var mouseOut = true, outWatched = null;
+    function hoverAt(x, y) {
+        var c = canvas();
+        if (!c || !c.dispatchEvent) return;
+        if (outWatched !== c) {
+            outWatched = c;
+            mouseOut = true;
+            c.addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') mouseOut = true; }, true);
+            c.addEventListener('pointerleave', function (e) { if (e.isTrusted) mouseOut = true; }, true);
+        }
+        var o = {clientX: x, clientY: y, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true};
+        if (mouseOut) { mouseOut = false; c.dispatchEvent(new PointerEvent('pointerenter', o)); }
+        o.bubbles = true;
+        c.dispatchEvent(new PointerEvent('pointermove', o));
+        watchCursor(c);
+    }
+    window.__mwPointer = hoverAt;
+    // mouse moves fade in the page's overlay scroll bar: the page never scrolls
+    (function () {
+        var st = document.createElement('style');
+        st.textContent = 'html,body{overflow:hidden!important}::-webkit-scrollbar{display:none!important}';
+        (document.head || document.documentElement).appendChild(st);
+    })();
+    // Ruffle's cursor style (pointer over buttons) -> the app's cursor shape
+    var watched = null, hand = false;
+    function watchCursor(c) {
+        if (watched === c || !bridge || !bridge.cursorHand || !window.MutationObserver) return;
+        watched = c;
+        new MutationObserver(function () {
+            var h = c.style.cursor === 'pointer';
+            if (h !== hand) { hand = h; try { bridge.cursorHand(h); } catch (e) { } }
+        }).observe(c, {attributes: true, attributeFilter: ['style']});
     }
     function clickButton(b) { if (b) { b = at(b); clickFrame(b.x, b.y); } }
     // a synthetic pointer is not a real one on Android (no mouse): Ruffle's pointer capture on it throws and the
@@ -214,7 +259,8 @@
                 if (!sc.row && n > 1) { P.sel = (P.sel + (action === 'up' ? n - 1 : 1)) % n; place(); }
                 return true;
             case 'ok':
-                clickButton(sc.buttons[P.sel]); return true;
+                if (P.ready) clickButton(sc.buttons[P.sel]);
+                return true;
             case 'home':   // the stick had moved the cursor away: back to the first button
                 P.sel = P.sel0 || 0; place(); return true;
             case 'back':

@@ -1,6 +1,6 @@
 {
  "file": "main.swf",
- "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win); fill: colours of each background's edges, measured on the Retroid (title #467, story #427, level selection #55, and #138, the red cave shared by level intro, win, lose and final); shift: the quit board (#355), its centre chain and skull move up by the same rule, 4.75 px more so its side chains reach the top; drop: at 1:1 the plates come down 37.25 px (the chains #50 start 37.25 px above the frame), so their chains begin at the top edge; the quit board (shift, drop 0) keeps its side chains at the edge, and its text (#374) moves with it; cover #57 and #132: the black rectangles that fade screens in and out; fit: the title's scenery (#445) and the story's cage pattern (#418) scale to cover the stage (Victor's idea: the characters and logos sit on their own layers); the flat fills stay below as a fallback; fit #427 depth 8 too: the story's dark foreground (#419) scales with the cage pattern, so no red band shows below it; hangLayers: the banners of the win (#168), lose (#198), final (#147) and how-to-play (#225, inside #226, next to its plate) screens, with their rod, hooks and pictures, keep their distance to the plate; patch: the story silhouette (#419) has a small hole at 288-304 x 339-346 that the SKIP button covered",
+ "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win); fill: colours of each background's edges, measured on the Retroid (title #467, story #427, level selection #55, and #138, the red cave shared by level intro, win, lose and final); shift: the quit board (#355), its centre chain and skull move up by the same rule, 4.75 px more so its side chains reach the top; drop: at 1:1 the plates come down 37.25 px (the chains #50 start 37.25 px above the frame), so their chains begin at the top edge; the quit board (shift, drop 0) keeps its side chains at the edge, and its text (#374) moves with it; cover #57 and #132: the black rectangles that fade screens in and out; fit: the title's scenery (#445) and the story's cage pattern (#418) scale to cover the stage (Victor's idea: the characters and logos sit on their own layers); the flat fills stay below as a fallback; fit #427 depth 8 too: the story's dark foreground (#419) scales with the cage pattern, so no red band shows below it; hangLayers: the banners of the win (#168), lose (#198), final (#147) and how-to-play (#225, inside #226, next to its plate) screens, with their rod, hooks and pictures, keep their distance to the plate; patch: the story silhouette (#419) has a small hole at 288-304 x 339-346 that the SKIP button covered; level intro (#387/#478/#477): the medallion, its picture and coin hang with the plate too",
  "cover": {
   "218": [
    10,
@@ -125,6 +125,21 @@
    40,
    43,
    46
+  ],
+  "387": [
+   18,
+   28,
+   200
+  ],
+  "478": [
+   18,
+   28,
+   33
+  ],
+  "477": [
+   18,
+   28,
+   33
   ]
  },
  "patch": {
