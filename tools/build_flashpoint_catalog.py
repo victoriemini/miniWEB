@@ -1,13 +1,19 @@
 """Builds the Flashpoint catalog bundled in the APK (assets/flashpoint/catalog.json) from flashpoint.sqlite.
 
 Usage:
-  python3 -I tools/build_flashpoint_catalog.py <flashpoint.sqlite> [assets/flashpoint/catalog.json]
+  python3 -I tools/build_flashpoint_catalog.py <flashpoint.sqlite> [--updates <dir>] [--skip <file>] [assets/flashpoint/catalog.json]
 
 The database comes from https://download.flashpointarchive.org/flashpoint.sqlite (~400 MB, download it once;
 it is not kept in the repository). Phase A keeps only the Cartoon Network Flash games that have a game zip
 (GameZIP), are not broken and are not marked extreme. Each entry carries what the app needs to show the game
 page, download the zip (gib-roms/Games/<id>-<dateAdded in ms>.zip), check it (sha256) and launch it
 (launchCommand: the original URL of the .swf, served from content/<host>/<path> inside the zip).
+
+The sqlite file is not updated often (the one from 2024 points to zips that were rebuilt since, which gives 404).
+--updates applies the changes made after it, saved by tools/fetch_fpfss_updates.py (the FPFSS API the Flashpoint
+launcher syncs from): new data packs, edited, new and deleted games.
+--skip leaves out the games listed in a file (one id per line, "#" comments): zips missing from the download server
+(tools/flashpoint_unavailable.txt).
 """
 import json
 import os
@@ -18,6 +24,63 @@ from datetime import datetime, timezone
 COLLECTIONS = {
     "cartoon-network": "(g.publisher LIKE '%Cartoon Network%' OR g.developer LIKE '%Cartoon Network%')",
 }
+# the same filters, for games from the API
+API_COLLECTIONS = {
+    "cartoon-network": lambda g: "cartoon network" in ((g.get("publisher") or "") + " " + (g.get("developer") or "")).lower(),
+}
+TEXT_FIELDS = (("developer", "developer"), ("publisher", "publisher"), ("series", "series"), ("date", "release_date"),
+               ("language", "language"), ("description", "original_description"), ("status", "status"),
+               ("tags", "tags_str"), ("notes", "notes"), ("alternateTitles", "alternate_titles"), ("playMode", "play_mode"))
+
+
+def apply_updates(games, folder, excluded):
+    """Applies the FPFSS pages in folder to games (dict id -> entry). excluded: ids the sqlite marks broken/extreme."""
+    stats = {"updated": 0, "zip_changed": 0, "added": 0, "removed": 0}
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".json"):
+            continue
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            page = json.load(f)
+        data = {}
+        for d in page.get("game_data") or []:
+            cur = data.get(d["game_id"])
+            if cur is None or d["date_added"] > cur["date_added"]:
+                data[d["game_id"]] = d   # the newest data pack is the active one
+        for g in page["games"]:
+            gid = g["id"]
+            collection = next((c for c, test in API_COLLECTIONS.items() if test(g)), None)
+            d = data.get(gid)
+            launch = ((d or {}).get("launch_command") or "").strip()
+            keep = (collection and not g.get("Deleted") and g.get("library") == "arcade" and g.get("platform_name") == "Flash"
+                    and gid not in excluded and "Extreme" not in (g.get("tags_str") or "").split("; ")
+                    and "Not Working" not in (g.get("status") or ""))
+            old = games.get(gid)
+            if keep and d is None and old is not None:
+                d_keep = old   # game edited, data pack unchanged: keep the zip fields
+            elif keep and d is not None and launch.startswith("http"):
+                d_keep = None
+            else:
+                if old is not None:
+                    del games[gid]
+                    stats["removed"] += 1
+                continue
+            e = {"id": gid, "title": g["title"].strip(), "collection": collection}
+            if d_keep is not None:
+                e.update({k: d_keep[k] for k in ("url", "zip", "size", "sha256")})
+            else:
+                e.update({"url": launch, "zip": epoch_ms(d["date_added"]), "size": d["size"], "sha256": d["sha_256"].lower()})
+            for k, src in TEXT_FIELDS:
+                v = (g.get(src) or "").strip()
+                if v:
+                    e[k] = v
+            if old is None:
+                stats["added"] += 1
+            else:
+                stats["updated"] += 1
+                if old["zip"] != e["zip"]:
+                    stats["zip_changed"] += 1
+            games[gid] = e
+    return stats
 
 
 def epoch_ms(iso):
@@ -29,14 +92,26 @@ def epoch_ms(iso):
     d = datetime.fromisoformat(s)
     if d.tzinfo is None:
         d = d.replace(tzinfo=timezone.utc)
-    return int(round(d.timestamp() * 1000))
+    return (int(d.timestamp()) * 1000 + d.microsecond // 1000)   # truncated, as in the zip file names
 
 
 def main():
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    updates = None
+    if "--updates" in args:
+        i = args.index("--updates")
+        updates = args[i + 1]
+        del args[i:i + 2]
+    skip = set()
+    if "--skip" in args:
+        i = args.index("--skip")
+        with open(args[i + 1], encoding="utf-8") as f:
+            skip = {l.split("#")[0].strip() for l in f} - {""}
+        del args[i:i + 2]
+    if not args:
         sys.exit(__doc__)
-    db = os.path.abspath(sys.argv[1])
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", "assets", "flashpoint", "catalog.json")
+    db = os.path.abspath(args[0])
+    out = args[1] if len(args) > 1 else os.path.join(os.path.dirname(__file__), "..", "assets", "flashpoint", "catalog.json")
     con = sqlite3.connect("file:" + db + "?immutable=1", uri=True)
     games = []
     for collection, where in COLLECTIONS.items():
@@ -56,14 +131,23 @@ def main():
                 if v:
                     e[k] = v
             games.append(e)
+    stats = None
+    if updates:
+        excluded = {r[0] for r in con.execute("SELECT id FROM game WHERE broken = 1 OR extreme = 1")}
+        by_id = {e["id"]: e for e in games}
+        stats = apply_updates(by_id, updates, excluded)
+        games = sorted(by_id.values(), key=lambda e: (e["title"].lower(), e["id"]))
+    games = [e for e in games if e["id"] not in skip]
     db_date = datetime.fromtimestamp(os.path.getmtime(db), timezone.utc).strftime("%Y-%m-%d")
     data = {"source": "Flashpoint Archive (flashpointarchive.org)", "database": os.path.basename(db),
             "built": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "databaseFileDate": db_date,
             "download": "https://download.flashpointarchive.org/gib-roms/Games/{id}-{zip}.zip", "games": games}
+    if updates:
+        data["updates"] = "FPFSS API changes applied (" + datetime.now(timezone.utc).strftime("%Y-%m-%d") + ")"
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(json.dumps({"games": len(games), "bytes": os.path.getsize(out), "out": os.path.abspath(out)}))
+    print(json.dumps({"games": len(games), "bytes": os.path.getsize(out), "out": os.path.abspath(out), "updates": stats}))
 
 
 if __name__ == "__main__":
