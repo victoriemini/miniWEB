@@ -49,6 +49,10 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 - `files`: cada arquivo servido pode receber um `.swfpatch` ou trocas de texto (`replace`). `option` liga a entrada a uma opção das configurações do jogo. `needs`: `space` (o perfil tem um botão no Espaço) ou `spaceKey` (e o rótulo dele cabe numa tecla, até 2 letras).
 - Vários `.swfpatch` para o mesmo arquivo são **encadeados**: cada um tem de ser gerado a partir do resultado do anterior (o SHA-1 confere). Ex.: `main-keys-hang.swfpatch` sai de mainK → mainKH, não do original. Se o SHA não bate, o app pula o patch em silêncio.
 - `keyboard` é o perfil de controle do pacote; `turbo` repete a tecla enquanto o botão está pressionado; `stickKeys` faz o analógico esquerdo mandar setas; `l2Cursor`: L2 segurado + D-pad move o cursor sem navegar.
+- Por tipo de entrada (app 0.15.20, commit `b2fc5de`):
+  - `files[].inputs`, ex.: `["gamepad", "touch"]`: o arquivo só se aplica se o modo ao abrir o jogo estiver na lista (no teclado, o jogo recebe os textos e teclas originais). O modo fica fixo até a próxima abertura.
+  - `gameTouch`, ex.: `{"gamepad": false, "touch": false, "keyboard": true}`: se o toque do dedo na área do jogo chega a ele (padrão true). Sempre passam o mouse, os toques que o próprio app injeta (clique da navegação) e o gamepad da tela.
+  - No modo `keyboard`, o `cursorAt()` devolve false e o app não desenha o cursor. O `patch.js` deve deixar a navegação de lado (`__mwNav` devolve false) e reagir a `window.__miniwebInput` quando o modo muda com o jogo aberto (exemplo: Fight-O-Sphere, função `nav()`).
 - `touchPad` (app 0.15.19, commit `5e8a8ef`): o gamepad na tela daquele jogo; sem ele, vale o layout padrão (`assets/pad/default.json`, cujo `_doc` explica o formato).
   - `landscape` e `portrait` têm `area` (`screen`, ou `belowGame` em retrato, a área livre embaixo do quadrado 1:1) e `controls`.
   - Tipos: `dpad`, `abxy`, `button` (`shape` round com `r`, ou rect com `w`/`h`). Chaves: A B X Y L1 R1 L2 R2 START SELECT MENU (MENU abre a pausa do miniWEB).

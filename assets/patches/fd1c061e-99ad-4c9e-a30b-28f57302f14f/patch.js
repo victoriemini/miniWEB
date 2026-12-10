@@ -12,6 +12,9 @@
  *   (window.__mwPointer(x, y), page pixels): after a touch Ruffle needs a pointerenter before mouse moves count again,
  *   so the game gets its hover (buttons light up, with their sound); Ruffle's cursor style (pointer over buttons) goes
  *   back to the app (MiniWebPad.cursorHand), which draws a hand.
+ * - input mode (the app's MiniWebPad.inputMode(), updated by window.__miniwebInput): "gamepad" and "touch" (on-screen
+ *   gamepad) get the navigation above; "keyboard" (keyboard and mouse) gets the original game: no cursor of the app,
+ *   no navigation, the real mouse clicks and hovers by itself.
  * Options (window.__mwPatchOpts): {responsive: bool, navigation: bool, ...} from the game settings.
  * Cheats: window.__mwCheat(callback, arg) calls the game's ExternalInterface callbacks (mwInvul, mwCoins, mwWin, mwLose).
  */
@@ -20,6 +23,19 @@
     var opts = window.__mwPatchOpts || {responsive: true, navigation: true};
     var P = window.__mwPatch = {scene: 'boot', sel: 0, W: 600, H: 400, s: 1, ox: 0, oy: 0, pause: 0};
     var bridge = window.MiniWebPad || null;   // the app (scene changes drive the gamepad navigation)
+    // input mode: the navigation is for the gamepad (built-in, external or on-screen), not for keyboard and mouse
+    var input = 'gamepad';
+    if (bridge && bridge.inputMode) { try { input = String(bridge.inputMode() || 'gamepad'); } catch (e) { } }
+    function nav() { return opts.navigation && input !== 'keyboard'; }
+    var prevInput = window.__miniwebInput;
+    window.__miniwebInput = function (mode) {
+        if (prevInput) { try { prevInput.apply(this, arguments); } catch (x) { } }
+        var was = nav();
+        input = String(mode || 'gamepad');
+        if (nav() === was) return;
+        if (nav()) { place(); ensureHover(P.scene, 0); }   // back to the gamepad: the cursor comes to the button
+        else if (bridge && bridge.cursorAt) { try { bridge.cursorAt(-1, -1); bridge.cursorHand(false); } catch (e) { } }
+    };
 
     function player() { return document.querySelector('ruffle-player,ruffle-object,ruffle-embed'); }
 
@@ -122,7 +138,7 @@
     function ensureHover(name, n) {
         setTimeout(function () {
             var c = canvas();
-            if (P.scene !== name || !P.ready || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
+            if (P.scene !== name || !P.ready || !nav() || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
             mouseOut = true;
             place();
             ensureHover(name, n + 1);
@@ -164,8 +180,8 @@
     // ------------------------------------------------------------------ selection: the app's cursor
     function place() {
         var sc = SCREENS[P.scene];
-        if (!opts.navigation || !sc || !P.ready) {
-            if (bridge && bridge.cursorAt && sc && !P.ready) { try { bridge.cursorAt(-1, -1); } catch (e) { } }   // hidden
+        if (!nav() || !sc || !P.ready) {
+            if (bridge && bridge.cursorAt && sc && !P.ready && nav()) { try { bridge.cursorAt(-1, -1); } catch (e) { } }   // hidden
             return;
         }
         var b = at(sc.buttons[P.sel] || sc.buttons[0]);
@@ -224,7 +240,7 @@
         if (watched === c || !bridge || !bridge.cursorHand || !window.MutationObserver) return;
         watched = c;
         new MutationObserver(function () {
-            var h = c.style.cursor === 'pointer';
+            var h = c.style.cursor === 'pointer' && nav();   // keyboard and mouse: the real pointer, not the app's
             if (h !== hand) { hand = h; try { bridge.cursorHand(h); } catch (e) { } }
         }).observe(c, {attributes: true, attributeFilter: ['style']});
     }
@@ -251,6 +267,7 @@
     // ------------------------------------------------------------------ gamepad actions
     // up/down/left/right, ok (A), back (B), start, select. Returns true when the action was used.
     window.__mwNav = function (action) {
+        if (input === 'keyboard') return false;   // keyboard and mouse: the game as it was
         var sc = SCREENS[P.scene];
         if (P.scene === 'game') {
             if (action === 'start') return callback('mwHelp', null);
