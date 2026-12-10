@@ -51,6 +51,12 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 - `keyboard` é o perfil de controle do pacote; `turbo` repete a tecla enquanto o botão está pressionado; `stickKeys` faz o analógico esquerdo mandar setas; `l2Cursor`: L2 segurado + D-pad move o cursor sem navegar.
 - `cheats` aparecem no menu de pausa do miniWEB e chamam callbacks injetados no jogo (`scene`: só ativos naquela cena).
 - `script` (`patch.js`) roda na página do Flash. Opções chegam em `window.__mwPatchOpts`; a ponte do app é `window.MiniWebPad` (`scene`, `cursorAt`, `cursorHand`, `safeTop`, toque real).
+- Tipo de entrada (app 0.15.18, commit `9bc1a0a`):
+  - `MiniWebPad.inputMode()` devolve `"gamepad"` (controle físico, embutido ou externo), `"keyboard"` (teclado alfabético externo ou mouse) ou `"touch"` (só a tela; o gamepad da tela aparece);
+  - `MiniWebPad.inputName()` dá o nome do controle (no Retroid, "Retroid Pocket Controller") ou `""`;
+  - `MiniWebPad.inputFamily()` dá `"xbox"`, `"playstation"` ou `"nintendo"` (pelo fabricante), ou `""`;
+  - `window.__miniwebInput(mode, name, family)` é chamado pelo app quando o jogo começa e quando um dispositivo conecta ou desconecta.
+  Os botões do gamepad da tela chegam com os mesmos keycodes do controle físico, então o modo `touch` já funciona com o mapeamento de controle. No modo `keyboard` o app não muda nada: teclado e mouse chegam direto ao jogo.
 
 ## `hooks.json` (patch.py)
 
