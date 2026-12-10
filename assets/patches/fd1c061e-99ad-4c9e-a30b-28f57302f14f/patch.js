@@ -34,7 +34,14 @@
         var a = Math.max(1, Math.min(16 / 9, vw / vh));
         var W = Math.max(600, Math.round(400 * a)), H = Math.max(400, Math.round(600 / a));
         var s = Math.min(vw / W, vh / H);
-        P.W = W; P.H = H; P.s = s; P.ox = (vw - W * s) / 2; P.oy = vw < vh ? 0 : (vh - H * s) / 2;
+        // portrait: a gap at the top, below the camera cutout if there is one, so the game is not cut by it
+        var top = 0;
+        if (vw < vh) {
+            var cut = 0;
+            if (bridge && bridge.safeTop) { try { cut = +bridge.safeTop() || 0; } catch (e) { } }
+            top = Math.min(vh - H * s, Math.max(cut + 8, vh * 0.04));
+        }
+        P.W = W; P.H = H; P.s = s; P.ox = (vw - W * s) / 2; P.oy = vw < vh ? top : (vh - H * s) / 2;
         p.style.cssText += ';position:fixed!important;left:' + P.ox + 'px!important;top:' + P.oy + 'px!important;width:' + W
             + 'px!important;height:' + H + 'px!important;transform:scale(' + s + ');transform-origin:0 0;max-width:none!important;max-height:none!important';
         place();

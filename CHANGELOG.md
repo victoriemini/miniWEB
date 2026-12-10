@@ -4,6 +4,11 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.14
+
+- Retrato: o jogo desce um pouco a partir do topo, abaixo do recorte da câmera de selfie quando o aparelho tem um, para nada ficar escondido atrás dele.
+- Fight-O-Sphere, seleção de fases: a parede da caverna cresce até cobrir a tela, no lugar das faixas de cor lisa nas laterais (telas largas) e em cima e embaixo (telas quase quadradas).
+
 ## 0.15.13
 
 - Fight-O-Sphere em celulares e tablets: ao girar a tela, placas, botões e cenários se reajustam na hora (antes só na tela seguinte).

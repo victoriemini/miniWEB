@@ -114,6 +114,7 @@ public class PlayerActivity extends Activity {
 
     // stick cursor (mouse games, like almost every Flash game)
     private volatile boolean cursorEnabled = false;
+    private volatile float safeTop = 0;   // CSS px of the screen's top hidden by a camera cutout
     private View cursor;
     private float cx = -1, cy = -1;
     // pack menus: the cursor marks the selected button; once the stick moves it, it is free until the next D-pad press
@@ -195,6 +196,13 @@ public class PlayerActivity extends Activity {
         web.setBackgroundColor(Color.BLACK);
         setupWebView();
         screen.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        // the game draws under the camera cutout (SHORT_EDGES): the page asks how much of the top is covered
+        screen.setOnApplyWindowInsetsListener((v, in) -> {
+            int top = 0;
+            if (Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) top = in.getDisplayCutout().getSafeInsetTop();
+            safeTop = top / getResources().getDisplayMetrics().density;
+            return v.onApplyWindowInsets(in);
+        });
 
         notice = new LinearLayout(this);
         notice.setOrientation(LinearLayout.VERTICAL);
@@ -1569,6 +1577,9 @@ public class PlayerActivity extends Activity {
         }
 
         /** Pack script: the game shows a hand over its buttons (Ruffle's pointer cursor); the stick cursor follows. */
+        @JavascriptInterface
+        public float safeTop() { return safeTop; }
+
         @JavascriptInterface
         public void cursorHand(boolean hand) {
             ui.post(() -> {
