@@ -31,7 +31,8 @@ import java.util.Set;
  * A game's patch can bring its own layout (patch.json "touchPad": "landscape" / "portrait" in the same format, and
  * "send": {"B": "DPAD_UP"} to make a button act as another one), as RetroArch overlays per game. It can also have
  * states, switched by its page script for each screen of the game (MiniWebPad.padState(name)):
- * "states": {"name": {"show": ["DPAD", "A"], "icons": {"A": "check"}}}, "state": "first state". A control left out
+ * "states": {"name": {"show": ["DPAD", "A"], "icons": {"A": "check"}, "send": {...}}}, "state": "first state"
+ * (a state's "send" replaces the general one while it is active; {} = no remapping). A control left out
  * of the state fades away and takes no touch (only after the finger on it lets go); a button with an icon shows it
  * instead of its letter. Icons are outline SVGs: the pack's icons/&lt;name&gt;.svg, else assets/pad/icons/&lt;name&gt;.svg
  * (Tabler Icons). An unknown state shows every control with its letter.
@@ -89,6 +90,7 @@ final class VirtualPad extends View {
     private final Map<Integer, Set<Integer>> fingers = new HashMap<>();  // pointer id -> keys it holds
     private final Map<Integer, Integer> held = new HashMap<>();          // control key -> fingers on it (drawing)
     private final Map<Integer, Integer> sent = new HashMap<>();          // key code sent -> controls holding it
+    private final Map<Integer, Integer> sentAs = new HashMap<>();        // control key -> key code sent when pressed
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -122,15 +124,7 @@ final class VirtualPad extends View {
         state = null;
         JSONObject st = touchPad != null ? touchPad.optJSONObject("states") : null;
         if (st != null) state = st.optJSONObject(touchPad.optString("state"));
-        send.clear();
-        JSONObject m = touchPad != null ? touchPad.optJSONObject("send") : null;
-        if (m != null) {
-            for (java.util.Iterator<String> it = m.keys(); it.hasNext(); ) {
-                String k = it.next();
-                int from = keyCode(k), to = keyCode(m.optString(k));
-                if (from > 0 && to > 0) send.put(from, to);
-            }
-        }
+        applySend();
         build(getWidth(), getHeight());
         for (Control c : controls) c.alpha = shown(c) ? 1 : 0;   // no fade when the game opens
         invalidate();
@@ -143,8 +137,22 @@ final class VirtualPad extends View {
         if (now == state) return;
         state = now;
         applyIcons();
+        applySend();
         lastFrame = 0;
         invalidate();
+    }
+
+    /** The state's own "send" replaces the touchPad's while it is active ({} = none); without one, the general. */
+    private void applySend() {
+        send.clear();
+        JSONObject m = state != null && state.has("send") ? state.optJSONObject("send")
+                : game != null ? game.optJSONObject("send") : null;
+        if (m == null) return;
+        for (java.util.Iterator<String> it = m.keys(); it.hasNext(); ) {
+            String k = it.next();
+            int from = keyCode(k), to = keyCode(m.optString(k));
+            if (from > 0 && to > 0) send.put(from, to);
+        }
     }
 
     private void applyIcons() {
@@ -477,7 +485,12 @@ final class VirtualPad extends View {
         if (d > 0 && n == 1) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (key == MENU) return;   // acts on release (onPadMenu)
         // two controls can send the same key (B as Up): down on the first, up only when the last one lets go
-        int out = send.containsKey(key) ? send.get(key) : key;
+        // the release goes to the key the press sent, even if the state changed "send" in between
+        int out;
+        if (d > 0 && n == 1) { out = send.containsKey(key) ? send.get(key) : key; sentAs.put(key, out); }
+        else if (sentAs.containsKey(key)) out = sentAs.get(key);
+        else out = send.containsKey(key) ? send.get(key) : key;
+        if (d < 0 && n == 0) sentAs.remove(key);
         int m = Math.max(0, (sent.containsKey(out) ? sent.get(out) : 0) + d);
         sent.put(out, m);
         if (d > 0 && m == 1) listener.onPadKey(out, true);
