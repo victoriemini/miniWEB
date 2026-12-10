@@ -33,6 +33,8 @@ fi
 
 # Ruffle (Flash): downloaded at a pinned version, checked by SHA-256, kept out of git
 [ -f "$ROOT/assets/ruffle/ruffle.js" ] || "$ROOT/tools/fetch-ruffle.sh"
+# a declared memory maximum lets 32-bit WebView renderers reserve it up front (see the tool)
+python3 "$ROOT/tools/ruffle-memory-max.py" 2048 "$ROOT"/assets/ruffle/*.wasm >/dev/null
 
 "$BT/aapt2" compile --dir "$ROOT/res" -o "$OUT/res/res.zip"
 "$BT/aapt2" link -I "$JAR" --manifest "$ROOT/AndroidManifest.xml" \

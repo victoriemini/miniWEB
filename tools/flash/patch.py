@@ -77,7 +77,7 @@ def hook_code(pool, event, args):
     return bytes(c), 3 + len(args)
 
 OPS0 = {'getlocal0': 0xd0, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
-        'divide': 0xa3, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
+        'divide': 0xa3, 'returnvalue': 0x48, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
         'convert_d': 0x75, 'greaterthan': 0xaf, 'lessthan': 0xad}
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
 OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f}
@@ -115,6 +115,7 @@ def patch_abc(a, hooks, log):
     for i, cname, sup in swf.classes(a):
         ins = a.inst[i]
         ms = [('<init>', ins['iinit'])] + [(swf.mname(a, t[1]), t[2]) for t in ins['traits'] if t[0] in ('method', 'getter', 'setter')]
+        ms += [('static ' + swf.mname(a, t[1]), t[2]) for t in a.cls[i]['traits'] if t[0] in ('method', 'getter', 'setter')]
         for mn, mi in ms:
             for h in hooks:
                 if re.search(h['class'], cname) and re.fullmatch(h['method'], mn) and mi in a.bodies:
