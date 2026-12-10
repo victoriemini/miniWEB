@@ -15,6 +15,10 @@
  * - input mode (the app's MiniWebPad.inputMode(), updated by window.__miniwebInput): "gamepad" and "touch" (on-screen
  *   gamepad) get the navigation above; "keyboard" (keyboard and mouse) gets the original game: no cursor of the app,
  *   no navigation, the real mouse clicks and hovers by itself.
+ * - touch: with the gamepad (built-in, external or on-screen) a finger on the game does nothing, except on the HUD's
+ *   two flags (sound and "?"), so the on-screen gamepad needs no Start/Select. The app's own taps (A on a button,
+ *   a click under its cursor) are touches too: they pass because they land where this script asked or where the
+ *   app's cursor is. Keyboard and mouse: every touch passes.
  * Options (window.__mwPatchOpts): {responsive: bool, navigation: bool, ...} from the game settings.
  * Cheats: window.__mwCheat(callback, arg) calls the game's ExternalInterface callbacks (mwInvul, mwCoins, mwWin, mwLose).
  */
@@ -202,7 +206,7 @@
         var c = canvas();
         if (!c) return;
         var pt = toPage(x, y);
-        if (bridge && bridge.tap) { bridge.tap(pt[0], pt[1]); return; }   // the app: a real touch
+        if (bridge && bridge.tap) { tapAsked = [pt[0], pt[1], Date.now()]; bridge.tap(pt[0], pt[1]); return; }   // the app: a real touch
         ['pointermove', 'pointerdown', 'pointerup'].forEach(function (t, i) {
             c.dispatchEvent(new PointerEvent(t, {clientX: pt[0], clientY: pt[1], bubbles: true, composed: true, pointerId: 1,
                 pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerdown' ? 1 : 0}));
@@ -212,6 +216,7 @@
     // after every touch (the app's A button is a real tap): mouse moves change nothing until a pointerenter
     var mouseOut = true, outWatched = null;
     function hoverAt(x, y) {
+        lastPtr = [x, y];
         var c = canvas();
         if (!c || !c.dispatchEvent) return;
         if (outWatched !== c) {
@@ -228,6 +233,49 @@
         watchCursor(c);
     }
     window.__mwPointer = hoverAt;
+
+    // ------------------------------------------------------------------ touch: only the HUD flags take a finger
+    var lastPtr = null, tapAsked = null, blocked = {};
+    // the HUD's sound and "?" flags (GUI_structure.xml: btnSound 512.35, btnHelp 556.35, about 40 x 42), in the frame;
+    // the HUD sits at the top of the stage (hook: hud.y = (400 - H) / 2). The touch area is a bit bigger than the art
+    // and reaches the stage's top and right edges.
+    var FLAGS = [[504, 0, 556, 50], [552, 0, 600, 50]];
+    function onFlag(x, y) {
+        if (!(P.scene in {game: 1, menu: 1, help: 1, quit: 1})) return false;
+        var top = (400 - P.H) / 2, right = 600 + (P.W - 600) / 2;
+        for (var i = 0; i < FLAGS.length; i++) {
+            var f = FLAGS[i], a = toPage(f[0], top + f[1]), b = toPage(i === FLAGS.length - 1 ? right : f[2], top + f[3]);
+            if (x >= a[0] && x <= b[0] && y >= toPage(0, top)[1] - 40 && y <= b[1]) return true;
+        }
+        return false;
+    }
+    function near(p, x, y) { return p && Math.abs(p[0] - x) < 6 && Math.abs(p[1] - y) < 6; }
+    function touchOk(e) {
+        if (!nav()) return true;   // keyboard and mouse (or navigation off): the game as it was
+        var x = e.clientX, y = e.clientY;
+        if (tapAsked && Date.now() - tapAsked[2] < 1500 && near(tapAsked, x, y)) return true;   // A on a button
+        if (near(lastPtr, x, y)) return true;   // a click under the app's cursor
+        return onFlag(x, y);
+    }
+    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerenter', 'pointerleave', 'pointerover', 'pointerout'].forEach(function (t) {
+        window.addEventListener(t, function (e) {
+            if (e.pointerType !== 'touch' || !e.isTrusted) return;
+            if (t === 'pointerdown') blocked[e.pointerId] = !touchOk(e);
+            if (blocked[e.pointerId]) { e.stopImmediatePropagation(); e.preventDefault(); }
+            if (t === 'pointerup' || t === 'pointercancel') {
+                // the app hides its cursor when a finger lands: a touch that did nothing puts it back on the button
+                if (blocked[e.pointerId]) setTimeout(function () { place(); ensureHover(P.scene, 0); }, 60);
+                setTimeout(function () { delete blocked[e.pointerId]; }, 0);
+            }
+        }, {capture: true, passive: false});
+    });
+    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) {
+        window.addEventListener(t, function (e) {
+            var c = e.changedTouches && e.changedTouches[0];
+            if (!c || !nav()) return;
+            if (!touchOk({clientX: c.clientX, clientY: c.clientY})) { e.stopImmediatePropagation(); e.preventDefault(); }
+        }, {capture: true, passive: false});
+    });
     // mouse moves fade in the page's overlay scroll bar: the page never scrolls
     (function () {
         var st = document.createElement('style');

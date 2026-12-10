@@ -20,7 +20,6 @@
   "keyboard": {"A": "Space", "B": "Space", "X": "", "Y": "", "START": "", "SELECT": "", "L1": "", "R1": "",
     "DPAD_UP": "ArrowUp", "DPAD_DOWN": "ArrowDown", "DPAD_LEFT": "ArrowLeft", "DPAD_RIGHT": "ArrowRight"},
   "turbo": {"X": "Space", "Y": "Space"},
-  "gameTouch": {"gamepad": false, "touch": false, "keyboard": true},
   "touchPad": {
     "_doc": "On-screen gamepad of this game (Victor): D-pad, A as on the gamepad, B as Up (another way to jump).",
     "send": {"B": "DPAD_UP"},

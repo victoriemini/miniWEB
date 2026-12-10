@@ -26,6 +26,7 @@ Cada linha custou pelo menos uma build. Leia antes de começar e acrescente as n
 - **O jogo não grava o save**: muitos só gravam o SharedObject no `flush`, e o Ruffle só grava no `localStorage` no flush. Gancho no método que atualiza o save forçando `flush`. (0.15.0)
 - **Retroid só registra logs de erro** no logcat: lá a prova é a captura de tela.
 - **Emulador é lento** (carregamento ~5x mais demorado): grave vídeo (`aspect-test.sh`), não capturas soltas.
+- **Os cliques do app também são toques de dedo**: a navegação clica com toque real (`TOOL_TYPE_FINGER`), então um filtro de toque no `patch.js` precisa reconhecê-los (ponto pedido ou posição do cursor), senão a navegação para. O app também esconde o cursor quando um dedo encosta; depois de um toque barrado, ponha o cursor de volta (`place()`). (Fight-O-Sphere, 0.15.21)
 
 ## Bancada
 
