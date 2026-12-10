@@ -4,6 +4,11 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.9
+
+- Fight-O-Sphere: no título e na história, o cenário original (sem personagens, logo e botões) cresce até preencher a tela, de 16:9 a 1:1, no lugar do desfoque e da cor lisa.
+- As transições entre telas (o escurecimento) cobrem a tela inteira, não só a área original do jogo.
+
 ## 0.15.8
 
 - Fight-O-Sphere: as placas com correntes ficam na posição original do jogo em telas 3:2 ou mais largas e descem aos poucos até 1:1, onde as correntes começam na borda de cima (antes ficavam altas demais em telas quase quadradas).

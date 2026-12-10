@@ -8,6 +8,8 @@
 - "fill": sprite ids (comma-separated) -> {top, bottom, left, right} colours: a shape at depth 1 (behind the screen's
   background; the sprite's layers move one depth up if needed) fills everything outside the 600x400 frame with the
   colour of that edge;
+- "fit": sprite id -> original depths: those layers (a screen's scenery, scale 1) are named mwFit_<x>_<y>; the hook
+  scales them to cover the stage (characters and logos on other layers keep their size);
 - "blur": sprite id -> {scale, blur, passes, layers, cache}: below the art (above the fill), a copy of the sprite's art
   (only the placements at the original depths in "layers", if given)
   scaled up around the frame centre and blurred, so the bands continue the picture;
@@ -188,6 +190,7 @@ def main(src, dst, spec_path):
         for i in ids.split(','): fills[int(i)] = f
     shifts = {int(k): v for k, v in spec.get('shift', {}).items()}
     blurs = {int(k): v for k, v in spec.get('blur', {}).items()}
+    fits = {int(k): set(v) for k, v in spec.get('fit', {}).items()}
     drop = spec.get('drop', 0)
     hang = set(spec.get('hang', [])); skip = set(spec.get('hangSkip', [])); titles = set(spec.get('titles', []))
     d = swf.load(src); hd, o = swf.header(d)
@@ -202,7 +205,10 @@ def main(src, dst, spec_path):
         for c, b in inner_tags(body):
             if c in (26, 70):
                 pl = Place(c, b)
-                if pl.char in cover and pl.matrix is not None:
+                if cid in fits and pl.depth in fits[cid] and pl.char is not None and pl.name is None and pl.matrix is not None:
+                    pl.name = 'mwFit_%s_%s' % (num(pl.matrix['tx'] / 20), num(pl.matrix['ty'] / 20))
+                    log.append('#%d: fit #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
+                elif pl.char in cover and pl.matrix is not None:
                     k, tx, ty = cover[pl.char]
                     pl.matrix = dict(pl.matrix, sx=pl.matrix['sx'] * k, sy=pl.matrix['sy'] * k,
                                      tx=pl.matrix['tx'] + tx * 20, ty=pl.matrix['ty'] + ty * 20)
