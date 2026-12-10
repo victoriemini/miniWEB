@@ -321,4 +321,9 @@
     <string name="where_saves">Onde guardar os saves</string>
     <string name="with_subfolders">Com subpastas</string>
     <string name="yes">Sim</string>
+    <string name="cheats">Trapaças</string>
+    <string name="game_patches">Patches do miniWEB</string>
+    <string name="game_patches_hint">Mudanças aplicadas enquanto o jogo roda; o arquivo do jogo nunca é alterado</string>
+    <string name="patches_on">Patches ligados</string>
+    <string name="patches_off">Patches desligados</string>
 </resources>

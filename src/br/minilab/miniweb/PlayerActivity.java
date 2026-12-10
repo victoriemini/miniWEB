@@ -121,6 +121,17 @@ public class PlayerActivity extends Activity {
     private final Runnable cursorMover = this::cursorMover;
     private final Runnable hideCursor = () -> { if (cursor != null && !cursorPressed) cursor.setVisibility(View.GONE); };
     private boolean hatUp, hatDown, hatLeft, hatRight, triggerClick, cursorMoving;
+    // game patch pack (GamePatch): its page script reports the screen shown; on a menu screen the gamepad navigates
+    private volatile GamePatch pack;
+    private volatile String patchBase;            // zip folder of the movie: pack file paths are relative to it
+    private volatile String spaceLabel;           // gamepad button that sends Space (on-screen instructions)
+    private volatile String patchScene = "";
+    private volatile boolean patchMenu;
+    private boolean stickKeys, l2Cursor, cheatInvul;
+    private final boolean[] stickDir = new boolean[4];   // left stick as D-pad: up, down, left, right
+    private final Map<Integer, Integer> turboKeys = new HashMap<>();
+    private final Map<Integer, Runnable> turboRunners = new HashMap<>();
+    private LinearLayout cheatBox;
     private TextView hud;   // debug log on: live input panel
     /** keyboard key sent to the game → sources holding it (Android button or HAT direction) */
     private final Map<Integer, java.util.Set<Integer>> heldKeys = new HashMap<>();
@@ -344,6 +355,9 @@ public class PlayerActivity extends Activity {
         pauseMenuTitle.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 14));
         box.addView(pauseMenuTitle);
         pauseMenuFirst = item(box, getString(R.string.pause_resume), true, this::closePauseMenu);
+        cheatBox = new LinearLayout(this);
+        cheatBox.setOrientation(LinearLayout.VERTICAL);
+        box.addView(cheatBox);
         item(box, getString(R.string.save_now), false, () -> {
             exportSave();
             Toast.makeText(this, getString(R.string.game_saved), Toast.LENGTH_SHORT).show();
@@ -396,6 +410,7 @@ public class PlayerActivity extends Activity {
         Runnable showMenu = () -> {
             if (!paused) return;
             pauseMenuTitle.setText(gameName == null ? "" : gameName);
+            fillCheats();
             // the stopped game does not need redrawing on every menu frame: the screenshot takes the WebView's place
             if (pauseShot != null) {
                 pauseBackdrop.setImageBitmap(pauseShot);
@@ -446,6 +461,10 @@ public class PlayerActivity extends Activity {
         pauseBackdrop.setImageBitmap(null);
         web.onResume();
         web.evaluateJavascript("window.__miniwebResume&&window.__miniwebResume()", null);
+        if (pack != null && pack.opt("cheats")) {
+            final String js = "window.__mwCheat&&__mwCheat('mwInvul'," + cheatInvul + ")";
+            ui.postDelayed(() -> { if (web != null && !paused) web.evaluateJavascript(js, null); }, 200);
+        }
         web.requestFocus();
         enterFullscreen();
     }
@@ -618,6 +637,9 @@ public class PlayerActivity extends Activity {
     /** Opens the game (zip or .swf), finds the start page and resolves the identity and the configuration. */
     private void prepareGame(File file) throws IOException {
         closeZip();
+        pack = null;
+        patchScene = "";
+        patchMenu = false;
         swfDir = null;
         swfUrl = null;
         flashpoint = false;
@@ -721,6 +743,8 @@ public class PlayerActivity extends Activity {
             pageName = path.substring(1);
         }
         Log.d(TAG, "flashpoint: " + id + " → " + launch);
+        pack = GamePatch.load(this, id, Controls.readConfig(this, gameKey).patches);
+        patchBase = "content/" + host + path.substring(0, path.lastIndexOf('/') + 1);
         saveFile = Prefs.saveFile(this, gamePath, gameName, gameKey);
         resolveConfig(null);
         registerSaveTarget();
@@ -773,13 +797,36 @@ public class PlayerActivity extends Activity {
         cursorEnabled = cur != null ? cur : flash;
         if (cj.orientation != null) orient = cj.orientation;
         String profile = cj.profile != null ? cj.profile : Controls.defaultProfile(this);
+        GamePatch pk = pack;
+        // the pack's profile wins over the app default profile; a profile chosen for this game wins over the pack
+        if (pk != null && cj.profile != null) mergeKeyboard(map, pk.json.optJSONObject("keyboard"));
         if (!profile.isEmpty()) mergeKeyboard(map, Controls.readProfile(this, profile));
+        if (pk != null && cj.profile == null) mergeKeyboard(map, pk.json.optJSONObject("keyboard"));
+        Map<Integer, Integer> turbo = new HashMap<>();
+        if (pk != null) {
+            JSONObject t = pk.json.optJSONObject("turbo");
+            if (t != null) for (Iterator<String> it = t.keys(); it.hasNext(); ) {
+                String b = it.next();
+                int from = buttonCode(b), to = keyCodeFor(t.optString(b));
+                if (from != KeyEvent.KEYCODE_UNKNOWN && to != KeyEvent.KEYCODE_UNKNOWN && !map.containsKey(from)) turbo.put(from, to);
+            }
+        }
+        stickKeys = pk != null && pk.json.optBoolean("stickKeys");
+        l2Cursor = pk != null && pk.json.optBoolean("l2Cursor");
+        String space = null;
+        for (String b : Controls.BUTTONS) {
+            Integer k = map.get(buttonCode(b));
+            if (k != null && k == KeyEvent.KEYCODE_SPACE) { space = Controls.buttonLabel(this, b); break; }
+        }
+        spaceLabel = space;
         Log.d(TAG, "config: gamepad=" + gp + " orientation=" + orient + " profile=" + profile + " keys=" + map.size()
                 + " flash=" + flash + " cursor=" + cursorEnabled);
 
         synchronized (keyboard) {
             keyboard.clear();
             keyboard.putAll(map);
+            turboKeys.clear();
+            turboKeys.putAll(turbo);
         }
         useGamepad = gp;
         final String o = orient;
@@ -1027,7 +1074,7 @@ public class PlayerActivity extends Activity {
             }
             if (path.startsWith(RUFFLE)) return serveRuffle(path.substring(RUFFLE.length()), headers);
             if (swfUrl != null && path.equals("/" + FLASH)) {
-                byte[] html = inject(flashPage(swfUrl)).getBytes(StandardCharsets.UTF_8);
+                byte[] html = inject(patchPage(flashPage(swfUrl))).getBytes(StandardCharsets.UTF_8);
                 return response("text/html", 200, "OK", headers, new ByteArrayInputStream(html));
             }
         }
@@ -1053,6 +1100,16 @@ public class PlayerActivity extends Activity {
             }
         }
         try {
+            GamePatch pk = pack;
+            String base = patchBase;
+            if (pk != null && base != null && e.getName().startsWith(base)) {
+                final ZipEntry fe = e;
+                byte[] b = pk.serve(e.getName().substring(base.length()), () -> readAll(z.getInputStream(fe)), spaceLabel);
+                if (b != null) {
+                    String t = path.toLowerCase(Locale.ROOT).endsWith(".swf") ? "application/x-shockwave-flash" : mimeType(e.getName());
+                    return response(t, 200, "OK", headers, new ByteArrayInputStream(b));
+                }
+            }
             InputStream in = z.getInputStream(e);
             String type = mimeType(e.getName());
             if (type.equals("text/html")) {
@@ -1111,6 +1168,20 @@ public class PlayerActivity extends Activity {
         } catch (IOException e) {
             return response("text/plain", 500, "Error", headers, new ByteArrayInputStream(new byte[0]));
         }
+    }
+
+    /**
+     * Flash page of a game with a patch pack: the pack script (screen fitting, menu navigation, cheats) runs before
+     * the movie, and Ruffle lets the movie call it (ExternalInterface).
+     */
+    private String patchPage(String html) {
+        GamePatch pk = pack;
+        String js = pk != null ? pk.script() : null;
+        if (js == null) return html;
+        html = html.replace("logLevel:'warn',", "logLevel:'warn',allowScriptAccess:true,");
+        String tag = "<script>window.__mwPatchOpts=" + pk.optionsJson() + ";</script><script>" + js.replace("</", "<\\/") + "</script>";
+        int k = html.indexOf("</head>");
+        return k < 0 ? tag + html : html.substring(0, k) + tag + html.substring(k);
     }
 
     /** Page that opens the .swf in Ruffle, filling the screen. */
@@ -1307,7 +1378,11 @@ public class PlayerActivity extends Activity {
             + "tx.oncomplete=function(){db.close();ok()};tx.onerror=function(){db.close();err(tx.error)};};});}"
             + "var p=Promise.resolve();"
             + "try{if(N.clearFirst())p=p.then(clearAll);"
-            + "var s=N.readSave();if(s){var o=JSON.parse(s);p=p.then(clearAll).then(function(){"
+            // the WebView can lose storage this device already saved (app killed before Chromium wrote it to disk):
+            // when the file has keys the page storage lacks, the file is restored even if this device wrote it
+            + "var s=N.readSave();if(!s){var c=N.saveCopy();if(c){try{var oc=JSON.parse(c);"
+            + "if(Object.keys(oc.ls||{}).some(function(k){return localStorage.getItem(k)===null;})){s=c;console.log('miniweb: page storage lost, restoring the save file');}}catch(e){}}}"
+            + "if(s){var o=JSON.parse(s);p=p.then(clearAll).then(function(){"
             + "Object.keys(o.ls||{}).forEach(function(k){localStorage.setItem(k,o.ls[k]);});"
             + "return Promise.all((o.idb||[]).map(createDb));}).then(function(){N.restored();});}}"
             + "catch(e){console.log('miniweb: boot '+e);}"
@@ -1410,6 +1485,25 @@ public class PlayerActivity extends Activity {
     }
 
     private class Bridge {
+        /** Pack script: screen shown by the game; menu = the gamepad navigates it (no keys reach the game). */
+        @JavascriptInterface
+        public void scene(String name, boolean menu) {
+            ui.post(() -> {
+                Log.d(TAG, "patch: scene " + name + (menu ? " (menu)" : ""));
+                DebugLog.log("PATCH", "scene " + name + (menu ? " (menu)" : ""));
+                boolean was = patchMenu;
+                patchScene = name == null ? "" : name;
+                patchMenu = menu;
+                if (menu && !was) releaseKeys();
+            });
+        }
+
+        /** Pack script: taps a point of the page (CSS pixels) with a real touch, which Ruffle always accepts. */
+        @JavascriptInterface
+        public void tap(float x, float y) {
+            ui.post(() -> tapPage(x, y));
+        }
+
         @JavascriptInterface
         public boolean connected() {
             return gamepadConnected && useGamepad;
@@ -1467,6 +1561,18 @@ public class PlayerActivity extends Activity {
                 return new String(b, StandardCharsets.UTF_8);
             } catch (Exception e) {
                 Log.w(TAG, "save: failed reading " + f, e);
+                return "";
+            }
+        }
+
+        /** Content of the save file, always (the boot page checks it against the page storage). */
+        @JavascriptInterface
+        public String saveCopy() {
+            File f = saveFile;
+            if (f == null || !f.isFile()) return "";
+            try {
+                return new String(readAll(new FileInputStream(f)), StandardCharsets.UTF_8);
+            } catch (Exception e) {
                 return "";
             }
         }
@@ -1578,6 +1684,10 @@ public class PlayerActivity extends Activity {
                 gamepadConnected = true;
                 notifyGamepadConnected();
             }
+            if (patchKey(c, idx, pressed, e.getRepeatCount())) {
+                updateHud();
+                return true;
+            }
             Integer key;
             synchronized (keyboard) {
                 key = keyboard.get(c);
@@ -1628,6 +1738,8 @@ public class PlayerActivity extends Activity {
                 applyHat(e.getHistoricalAxisValue(MotionEvent.AXIS_HAT_X, h), e.getHistoricalAxisValue(MotionEvent.AXIS_HAT_Y, h));
             }
             applyHat(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+            if (stickKeys || patchNav()) applyStick();
+            if (l2Cursor && l2Held()) kickCursor();
             if (cursorEnabled) {
                 boolean g = axisButtons[7] > 0.5f;   // analog R2
                 if (g != triggerClick) { triggerClick = g; click(g); }
@@ -1681,6 +1793,14 @@ public class PlayerActivity extends Activity {
 
     private boolean hatKey(int dpad, boolean now, boolean before) {
         if (now == before) return before;
+        if (patchMenu && patchNav() && !(l2Cursor && l2Held())) {
+            if (now) nav(dpadAction(dpad));
+            return now;
+        }
+        if (now && l2Cursor && l2Held()) {   // L2 held: the D-pad moves the cursor
+            kickCursor();
+            return before;
+        }
         Integer key;
         synchronized (keyboard) {
             key = keyboard.get(dpad);
@@ -1783,6 +1903,9 @@ public class PlayerActivity extends Activity {
         heldKeys.clear();
         keyDownTimes.clear();
         hatUp = hatDown = hatLeft = hatRight = false;
+        for (Runnable r : turboRunners.values()) ui.removeCallbacks(r);
+        turboRunners.clear();
+        java.util.Arrays.fill(stickDir, false);
         updateHud();
     }
 
@@ -1802,8 +1925,208 @@ public class PlayerActivity extends Activity {
 
     // ---------------------------------------------------------------- stick cursor
 
-    private float cursorAxisX() { return Math.abs(axes[0]) >= Math.abs(axes[2]) ? axes[0] : axes[2]; }
-    private float cursorAxisY() { return Math.abs(axes[1]) >= Math.abs(axes[3]) ? axes[1] : axes[3]; }
+    private float cursorAxisX() {
+        if (l2Cursor && l2Held()) {
+            float d = pad(15) - pad(14);
+            if (d != 0) return d;
+        }
+        if (stickKeys) return axes[2];   // the left stick walks: only the right one moves the cursor
+        return Math.abs(axes[0]) >= Math.abs(axes[2]) ? axes[0] : axes[2];
+    }
+
+    private float cursorAxisY() {
+        if (l2Cursor && l2Held()) {
+            float d = pad(13) - pad(12);
+            if (d != 0) return d;
+        }
+        if (stickKeys) return axes[3];
+        return Math.abs(axes[1]) >= Math.abs(axes[3]) ? axes[1] : axes[3];
+    }
+
+    private float pad(int i) { return Math.max(keyButtons[i], axisButtons[i]) > 0.5f ? 1f : 0f; }
+
+    private boolean l2Held() { return pad(6) > 0; }
+
+    /** Starts the cursor movement if a cursor axis is tilted (also the D-pad while L2 is held). */
+    private void kickCursor() {
+        if (!cursorEnabled || paused || !gameRunning || (cursorAxisX() == 0 && cursorAxisY() == 0)) return;
+        showCursor();
+        if (!cursorMoving) { cursorMoving = true; lastFrame = 0; ui.post(cursorMover); }
+    }
+
+    // ---------------------------------------------------------------- game patch pack: navigation, turbo, cheats
+
+    private boolean patchNav() {
+        GamePatch pk = pack;
+        return pk != null && pk.opt("navigation");
+    }
+
+    private void nav(String action) {
+        if (action == null || web == null) return;
+        Log.d(TAG, "patch: nav " + action + " on " + patchScene);
+        DebugLog.log("PATCH", "nav " + action + " on " + patchScene);
+        web.evaluateJavascript("window.__mwNav&&window.__mwNav('" + action + "')", null);
+    }
+
+    private static String dpadAction(int dpad) {
+        switch (dpad) {
+            case KeyEvent.KEYCODE_DPAD_UP: return "up";
+            case KeyEvent.KEYCODE_DPAD_DOWN: return "down";
+            case KeyEvent.KEYCODE_DPAD_LEFT: return "left";
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return "right";
+            default: return null;
+        }
+    }
+
+    /**
+     * Pack rules for a gamepad button, before the profile keys. On a game menu screen the buttons navigate it
+     * (D-pad, A ok, B back, Start, Select; R2 still clicks with the cursor); during play Start opens the game's own
+     * menu and Select switches the sound. L2 held turns the D-pad into the cursor; turbo buttons repeat their key.
+     */
+    private boolean patchKey(int c, int idx, boolean pressed, int repeat) {
+        if (pack == null) return false;
+        boolean first = pressed && repeat == 0;
+        if (l2Cursor && dpadAction(c) != null && l2Held()) {   // L2 held: the D-pad is the cursor (menus too)
+            kickCursor();
+            return true;
+        }
+        if (patchNav()) {
+            if (patchMenu) {
+                if (c == KeyEvent.KEYCODE_BUTTON_R2 && cursorEnabled) return false;
+                String a = dpadAction(c);
+                if (c == KeyEvent.KEYCODE_BUTTON_A) a = "ok";
+                else if (c == KeyEvent.KEYCODE_BUTTON_B) a = "back";
+                else if (c == KeyEvent.KEYCODE_BUTTON_START) a = "start";
+                else if (c == KeyEvent.KEYCODE_BUTTON_SELECT) a = "select";
+                if (first) nav(a);
+                return true;
+            }
+            if (c == KeyEvent.KEYCODE_BUTTON_START || c == KeyEvent.KEYCODE_BUTTON_SELECT) {
+                if (first) nav(c == KeyEvent.KEYCODE_BUTTON_START ? "start" : "select");
+                return true;
+            }
+        }
+        if (l2Cursor && c == KeyEvent.KEYCODE_BUTTON_L2 && first) releaseKeys();
+        Integer t;
+        synchronized (keyboard) {
+            t = turboKeys.get(c);
+        }
+        if (t != null) {
+            if (repeat == 0) turbo(c, t, pressed);
+            return true;
+        }
+        return false;
+    }
+
+    /** A short touch at a page point (CSS pixels); the stick cursor stays where it is. */
+    private void tapPage(float x, float y) {
+        if (web == null || paused || !gameRunning) return;
+        float d = getResources().getDisplayMetrics().density;
+        final float px = x * d, py = y * d;
+        final long t0 = android.os.SystemClock.uptimeMillis();
+        web.requestFocus();
+        touchAt(t0, t0, MotionEvent.ACTION_DOWN, px, py);
+        ui.postDelayed(() -> touchAt(t0, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, px, py), 60);
+    }
+
+    private void touchAt(long down, long t, int action, float x, float y) {
+        if (web == null) return;
+        MotionEvent.PointerProperties[] pp = {new MotionEvent.PointerProperties()};
+        pp[0].id = 0;
+        pp[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords[] pc = {new MotionEvent.PointerCoords()};
+        pc[0].x = x;
+        pc[0].y = y;
+        pc[0].pressure = 1f;
+        pc[0].size = 0.05f;
+        MotionEvent ev = MotionEvent.obtain(down, t, action, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        web.dispatchTouchEvent(ev);
+        ev.recycle();
+    }
+
+    /** Turbo: the key goes down and up about 8 times a second while the button is held. */
+    private void turbo(int button, final int key, boolean on) {
+        Runnable old = turboRunners.remove(button);
+        if (old != null) ui.removeCallbacks(old);
+        final int src = 30000 + button;
+        webKey(key, false, src);
+        if (!on || paused) return;
+        Runnable r = new Runnable() {
+            boolean down;
+            @Override
+            public void run() {
+                if (turboRunners.get(button) != this) return;
+                down = !down;
+                webKey(key, down, src);
+                ui.postDelayed(this, down ? 55 : 70);
+            }
+        };
+        turboRunners.put(button, r);
+        r.run();
+    }
+
+    /** Left stick as a D-pad (arrow keys) during play, or menu navigation on a game menu screen. */
+    private void applyStick() {
+        float x = axes[0], y = axes[1];
+        boolean[] now = new boolean[4];
+        for (int i = 0; i < 4; i++) {
+            float v = i == 0 ? -y : i == 1 ? y : i == 2 ? -x : x;
+            now[i] = stickDir[i] ? v > 0.35f : v > 0.55f;   // hysteresis: no flicker at the edge
+        }
+        int[] dpads = {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
+        boolean menuNav = patchMenu && patchNav();
+        for (int pass = 0; pass < 2; pass++) {       // releases first, then presses
+            for (int i = 0; i < 4; i++) {
+                if (now[i] == stickDir[i] || now[i] != (pass == 1)) continue;
+                stickDir[i] = now[i];
+                if (menuNav) {
+                    if (now[i]) nav(dpadAction(dpads[i]));
+                } else if (stickKeys) {
+                    Integer key;
+                    synchronized (keyboard) {
+                        key = keyboard.get(dpads[i]);
+                    }
+                    if (key != null) webKey(key, now[i], 20000 + i);
+                }
+            }
+        }
+    }
+
+    /** Cheats of the pack in the pause menu (toggles stay on across levels; actions resume the game first). */
+    private void fillCheats() {
+        if (cheatBox == null) return;
+        cheatBox.removeAllViews();
+        GamePatch pk = pack;
+        org.json.JSONArray a = pk != null && pk.opt("cheats") ? pk.json.optJSONArray("cheats") : null;
+        if (a == null || a.length() == 0) return;
+        TextView h = Ui.textView(this, getString(R.string.cheats), 12, Ui.ACCENT);
+        h.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        cheatBox.addView(h);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            final String call = o.optString("call");
+            if (!call.matches("mw[A-Za-z]+")) continue;
+            String label = GamePatch.label(o.opt("label"));
+            String scene = o.optString("scene", "");
+            if ("toggle".equals(o.optString("type"))) {
+                final Button[] b = new Button[1];
+                b[0] = item(cheatBox, label + ": " + getString(cheatInvul ? R.string.on : R.string.off), false, () -> {
+                    cheatInvul = !cheatInvul;
+                    b[0].setText(label + ": " + getString(cheatInvul ? R.string.on : R.string.off));
+                });
+            } else {
+                Button b = item(cheatBox, label, false, () -> {
+                    closePauseMenu();
+                    ui.postDelayed(() -> { if (web != null) web.evaluateJavascript("window.__mwCheat&&__mwCheat('" + call + "')", null); }, 250);
+                });
+                if (!scene.isEmpty() && !scene.equals(patchScene)) {
+                    b.setEnabled(false);
+                    b.setAlpha(0.45f);
+                }
+            }
+        }
+    }
 
     private void showCursor() {
         if (!cursorEnabled || paused || !gameRunning) return;

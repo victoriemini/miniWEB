@@ -321,4 +321,9 @@
     <string name="where_saves">Where to keep saves</string>
     <string name="with_subfolders">With subfolders</string>
     <string name="yes">Yes</string>
+    <string name="cheats">Cheats</string>
+    <string name="game_patches">miniWEB patches</string>
+    <string name="game_patches_hint">Changes applied while the game runs; the game file is never modified</string>
+    <string name="patches_on">Patches on</string>
+    <string name="patches_off">Patches off</string>
 </resources>

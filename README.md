@@ -32,6 +32,13 @@
 - **Por jogo** (página do jogo, ou segurar/Y na biblioteca): favorito, perfil de controle, controle virtual, cursor, orientação, capa, apagar save. O tempo de jogo é contado só com o jogo aberto e fora do menu de pausa.
 - **Sair**: pelo menu de pausa ou Select+Start por 1 s, sempre salvando. Aberto pelo Cocoon/ES-DE, o player sai também dos recentes, para o launcher não achá-lo "já aberto" na próxima vez.
 - `.gz` e `.br` servidos descomprimidos (Unity WebGL comprimido).
+- **Patches de jogo** (`assets/patches/<id do Flashpoint>/`): melhorias que o app aplica ao servir o jogo, sem mudar o arquivo do jogo. Cada pacote liga e desliga inteiro ou por opção nas configurações do jogo (seção "Patches"). O primeiro é o **Fight-O-Sphere** (Adventure Time):
+  - **Tela responsiva**: ocupa qualquer proporção de 16:9 a 1:1 (testado em 16:9, 4:3, 1240x1080 e 1:1), com o placar preso ao topo.
+  - **Navegação só com o controle**: destaque amarelo em todos os menus (título, história, seleção de fase, ajuda, pausa do jogo, vitória, derrota). Start abre o menu "?" do jogo e Select liga/desliga o som.
+  - **Instruções dinâmicas**: o texto e a tecla de espaço da ajuda mostram o botão do perfil ativo (ex.: "A").
+  - **Perfil de controle**: A/B pulam (espaço), X/Y são turbo, analógico esquerdo e D-pad andam. Analógico direito move o cursor e R2 clica; L2 segurado + D-pad também move o cursor.
+  - **Trapaças no menu de pausa**: invencível, +100 moedas, vencer a fase, perder a fase.
+  - **Save garantido**: o jogo não gravava o progresso em disco (sem `flush` no SharedObject); o patch força a gravação a cada mudança. O app também restaura o `.sav.json` quando a WebView perde o armazenamento (app fechado à força).
 
 ## Formato `.web`
 Um `.zip` renomeado. O player usa o `index.html` mais raso. Opcionalmente, um `miniweb.json` ao lado dele:
@@ -75,6 +82,7 @@ Certificado oficial (SHA-256): `8e:cf:f9:b7:6e:06:da:74:ac:dc:b5:f4:b6:09:ea:41:
 - `tools/build_flashpoint_catalog.py <flashpoint.sqlite> [--updates <pasta>] [--skip tools/flashpoint_unavailable.txt]`: gera `assets/flashpoint/catalog.json` (catálogo embutido) a partir do banco do Flashpoint (`https://download.flashpointarchive.org/flashpoint.sqlite`, ~400 MB, baixado uma vez e fora do repositório). O banco é de 2024; `--updates` aplica as mudanças posteriores e `--skip` tira os jogos cujo zip sumiu do servidor.
 - `tools/fetch_fpfss_updates.py <data> <pasta>`: baixa da API do Flashpoint (FPFSS, a mesma que o launcher sincroniza) as mudanças feitas depois da data (~45 páginas, ~200 MB para 2024 → hoje; retomável).
 - `tools/virtual_gamepad.py <roll|fast|mash>`: gamepad virtual para o emulador (comando `uinput` do Android, D-pad como eixo HAT ou teclas), com sequências de tempo exato para reproduzir problemas de controle.
+- `tools/flash/`: ferramentas dos patches de jogos Flash. `swf.py` (leitura de SWF e ABC), `patch.py` (injeta ganchos em métodos AS3 a partir de um `.hooks.json`), `sprites.py` e `keysprite.py` (troca de sprites), `swfdiff.py` (gera o `.swfpatch` a partir do original e do patcheado).
 - `tools/test-game/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede, pausa (quadros/s e estado do áudio) e teclas (`adb logcat | grep TEST`).
 
 ## Licença

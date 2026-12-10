@@ -14,6 +14,7 @@ public class GameSettingsActivity extends BaseActivity {
     private String gameName, path, gameKey;
     private Controls.GameConfig cfg;
     private LinearLayout col;
+    private org.json.JSONObject pack;   // the game's patch pack (GamePatch), if any
 
     @Override
     protected void onCreate(Bundle b) {
@@ -22,6 +23,7 @@ public class GameSettingsActivity extends BaseActivity {
         path = getIntent().getStringExtra("path");
         gameKey = getIntent().getStringExtra("key");
         cfg = Controls.readConfig(this, gameKey);
+        pack = GamePatch.read(this, flashpointId(path));
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(Ui.BACKGROUND);
         col = new LinearLayout(this);
@@ -46,6 +48,7 @@ public class GameSettingsActivity extends BaseActivity {
         col.addView(Ui.row(this, getString(R.string.virtual_gamepad), gp, null, v -> chooseGamepad()));
         String cur = getString(cfg.cursor == null ? R.string.auto_on_flash : cfg.cursor ? R.string.on : R.string.off);
         col.addView(Ui.row(this, getString(R.string.stick_cursor), cur + "\n" + getString(R.string.stick_cursor_hint), null, v -> chooseCursor()));
+        if (pack != null) renderPatches();
         col.addView(Ui.sectionView(this, getString(R.string.screen)));
         String or = getString(cfg.orientation == null ? R.string.from_game : Controls.ORIENT_LANDSCAPE.equals(cfg.orientation)
                 ? R.string.landscape : Controls.ORIENT_PORTRAIT.equals(cfg.orientation) ? R.string.portrait : R.string.free);
@@ -57,6 +60,41 @@ public class GameSettingsActivity extends BaseActivity {
             cfg = new Controls.GameConfig();
             save();
         }));
+    }
+
+    /** Patch pack: on/off and its options (each one a switch). */
+    private void renderPatches() {
+        col.addView(Ui.sectionView(this, getString(R.string.game_patches)));
+        final boolean on = cfg.patches == null || cfg.patches.optBoolean(GamePatch.ON, true);
+        col.addView(Ui.row(this, GamePatch.label(pack.opt("name")), getString(on ? R.string.patches_on : R.string.patches_off)
+                + "\n" + getString(R.string.game_patches_hint), null, v -> setPatch(GamePatch.ON, !on)));
+        if (!on) return;
+        for (GamePatch.Option o : GamePatch.options(pack)) {
+            final boolean v = cfg.patches != null && cfg.patches.has(o.id) ? cfg.patches.optBoolean(o.id) : o.def;
+            col.addView(Ui.row(this, o.label, getString(v ? R.string.on : R.string.off), null, x -> setPatch(o.id, !v)));
+        }
+    }
+
+    private void setPatch(String id, boolean v) {
+        try {
+            if (cfg.patches == null) cfg.patches = new org.json.JSONObject();
+            cfg.patches.put(id, v);
+        } catch (org.json.JSONException ignored) { }
+        save();
+    }
+
+    /** Flashpoint id of a game file (zips are named after it; otherwise its content.json). */
+    static String flashpointId(String path) {
+        if (path == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                .matcher(new File(path).getName().toLowerCase(java.util.Locale.ROOT));
+        if (m.find()) return m.group();
+        if (!path.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) return null;
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(path)) {
+            return Flashpoint.zipId(z);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void save() {

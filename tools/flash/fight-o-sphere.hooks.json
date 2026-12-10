@@ -1,0 +1,146 @@
+[
+ {
+  "class": "\\.GameEngine$",
+  "method": "show\\w+|startGame|launchLevel|winLevel|loseLevel|backToHome\\w*|gamePaused|closeHowToPlayInGame|retryLevel|nextLevel|tryAgain",
+  "event": "{m}"
+ },
+ {
+  "class": "\\.GameMgr$",
+  "method": "switchPause|onPlayerHit",
+  "event": "{m}"
+ },
+ {
+  "class": "\\.gui\\.MenuScreen$",
+  "method": "switchToQuitMenu|switchToHelpMenu|switchToMenu|close",
+  "event": "menu.{m}"
+ },
+ {
+  "class": "\\.GameEngine$",
+  "method": "showTC",
+  "callbacks": {
+   "mwInvul": "onCheatInvul",
+   "mwCoins": "onCheatAddCoins",
+   "mwWin": "onCheatWin",
+   "mwLose": "onCheatLose"
+  }
+ },
+ {
+  "class": "\\.hud\\.Hud$",
+  "method": "initialize",
+  "callbacks": {
+   "mwHelp": "onClickHelp",
+   "mwSound": "soundClicked"
+  }
+ },
+ {
+  "class": "\\.GameEngine$",
+  "method": "launchLevel|retryLevel|nextLevel|restartCurLevel",
+  "code": [
+   "getlocal0",
+   [
+    "getproperty",
+    "@hud"
+   ],
+   [
+    "iffalse",
+    "skip"
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "@hud"
+   ],
+   [
+    "getproperty",
+    "stage"
+   ],
+   [
+    "iffalse",
+    "skip"
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "@hud"
+   ],
+   [
+    "pushshort",
+    400
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "@hud"
+   ],
+   [
+    "getproperty",
+    "stage"
+   ],
+   [
+    "getproperty",
+    "stageHeight"
+   ],
+   "subtract",
+   [
+    "pushbyte",
+    2
+   ],
+   "divide",
+   [
+    "setproperty",
+    "y"
+   ],
+   [
+    "label",
+    "skip"
+   ]
+  ],
+  "patch": "responsive"
+ },
+ {
+  "class": "\\.GameEngine$",
+  "method": "showTC|showStory|showChoiceMenu|showTCLevel",
+  "code": [
+   "getlocal0",
+   [
+    "getproperty",
+    "@hud"
+   ],
+   [
+    "iffalse",
+    "skip"
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "@hud"
+   ],
+   [
+    "pushshort",
+    3000
+   ],
+   "negate",
+   [
+    "setproperty",
+    "y"
+   ],
+   [
+    "label",
+    "skip"
+   ]
+  ],
+  "patch": "responsive"
+ },
+ {
+  "class": "\\.ALocalUser$",
+  "method": "updateProp",
+  "code": [
+   "pushtrue",
+   [
+    "setlocal",
+    4
+   ]
+  ],
+  "note": "the game stores its progress without flush(); Flash Player wrote it at exit, Ruffle only on flush"
+ }
+]

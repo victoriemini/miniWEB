@@ -102,6 +102,7 @@ final class Controls {
         String orientation = null;      // null = from the game; livre (free) | paisagem (landscape) | retrato (portrait)
         Boolean gamepad = null;        // null = from the game
         Boolean cursor = null;         // stick cursor; null = automatic (on for Flash games)
+        JSONObject patches = null;     // game patch pack (GamePatch): {"on": bool, option: bool}; null = defaults
     }
 
     static File configFile(Context c, String gameKey) {
@@ -116,6 +117,7 @@ final class Controls {
             if (o.has("orientacao")) cj.orientation = o.getString("orientacao");
             if (o.has("gamepad")) cj.gamepad = o.getBoolean("gamepad");
             if (o.has("cursor")) cj.cursor = o.getBoolean("cursor");
+            if (o.has("patches")) cj.patches = o.getJSONObject("patches");
         } catch (Exception ignored) { }
         return cj;
     }
@@ -126,6 +128,7 @@ final class Controls {
         if (cj.orientation != null) o.put("orientacao", cj.orientation);
         if (cj.gamepad != null) o.put("gamepad", cj.gamepad);
         if (cj.cursor != null) o.put("cursor", cj.cursor);
+        if (cj.patches != null && cj.patches.length() > 0) o.put("patches", cj.patches);
         File f = configFile(c, gameKey);
         if (o.length() == 0) f.delete();
         else Prefs.writeAtomic(f, o.toString(2));

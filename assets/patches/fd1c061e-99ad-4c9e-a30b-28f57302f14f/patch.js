@@ -1,0 +1,192 @@
+/*
+ * miniWEB patch for "Fight-O-Sphere" (Flashpoint fd1c061e). Loaded into the Flash page when the game's patches are on.
+ * Needs the SWF hooks (window.__mwEvent calls and ExternalInterface callbacks) injected by the app.
+ *
+ * - responsive: the game uses StageScaleMode.NO_SCALE and draws the level beyond its 600x400 frame, so the stage
+ *   gets the screen's aspect ratio (at least 600x400) and is scaled to fill the screen: no bars, no stretching.
+ * - navigation: the app sends gamepad actions to window.__mwNav(action) while a menu screen is shown; each screen
+ *   has its buttons (from GUI_structure.xml), a highlight shows the selected one and "ok" clicks it.
+ * Options (window.__mwPatchOpts): {responsive: bool, navigation: bool, ...} from the game settings.
+ * Cheats: window.__mwCheat(callback, arg) calls the game's ExternalInterface callbacks (mwInvul, mwCoins, mwWin, mwLose).
+ */
+(function () {
+    'use strict';
+    var opts = window.__mwPatchOpts || {responsive: true, navigation: true};
+    var P = window.__mwPatch = {scene: 'boot', sel: 0, W: 600, H: 400, s: 1, ox: 0, oy: 0, pause: 0};
+    var bridge = window.MiniWebPad || null;   // the app (scene changes drive the gamepad navigation)
+
+    function player() { return document.querySelector('ruffle-player,ruffle-object,ruffle-embed'); }
+
+    // ------------------------------------------------------------------ responsive stage
+    function fit() {
+        var p = player();
+        if (!p) return;
+        var vw = window.innerWidth, vh = window.innerHeight;
+        if (!opts.responsive) { P.W = 600; P.H = 400; P.s = Math.min(vw / 600, vh / 400); P.ox = (vw - 600 * P.s) / 2; P.oy = (vh - 400 * P.s) / 2; place(); return; }
+        var a = vw / vh;
+        var W = Math.max(600, Math.round(400 * a)), H = Math.max(400, Math.round(600 / a));
+        var s = Math.min(vw / W, vh / H);
+        P.W = W; P.H = H; P.s = s; P.ox = (vw - W * s) / 2; P.oy = (vh - H * s) / 2;
+        p.style.cssText += ';position:fixed!important;left:' + P.ox + 'px!important;top:' + P.oy + 'px!important;width:' + W
+            + 'px!important;height:' + H + 'px!important;transform:scale(' + s + ');transform-origin:0 0;max-width:none!important;max-height:none!important';
+        place();
+    }
+    window.addEventListener('resize', fit);
+    [50, 300, 1000, 2500].forEach(function (t) { setTimeout(fit, t); });
+
+    // a point of the 600x400 frame -> page coordinates (the frame is centered in the stage)
+    function toPage(x, y) { return [P.ox + ((P.W - 600) / 2 + x) * P.s, P.oy + ((P.H - 400) / 2 + y) * P.s]; }
+
+    // ------------------------------------------------------------------ screens and buttons (frame coordinates)
+    function B(x, y, w, h) { return {x: x, y: y, w: w, h: h}; }
+    var SCREENS = {
+        title: {buttons: [B(508.5, 352.4, 168, 72)]},
+        story: {buttons: [B(298.9, 361.7, 158, 66)], back: 0},
+        levels: {buttons: [B(106.9, 246, 171, 279), B(302.9, 246, 171, 279), B(501.9, 246, 171, 279)], row: true, keep: true},
+        levelintro: {buttons: [B(300.1, 366.6, 168, 72)]},
+        menu: {buttons: [B(300.1, 164.1, 284, 62), B(300.1, 237.7, 284, 54), B(300.1, 316.2, 284, 56)], back: 0, start: 0},
+        help: {buttons: [B(301.5, 362.8, 166, 64)], back: 0, start: 0, left: B(52, 250.1, 37, 70), right: B(545.9, 248.4, 37, 70)},
+        quit: {buttons: [B(207.8, 339.7, 156, 64), B(389.6, 339.9, 162, 68)], row: true, back: 1, initial: 1},
+        win: {buttons: [B(197.5, 361.9, 162, 68), B(382.3, 360.9, 162, 68)], row: true},   // Menu (next level) first
+        lose: {buttons: [B(196.9, 363.1, 162, 68), B(391.5, 359.8, 156, 60)], row: true, initial: 1},
+        final: {buttons: [B(299.6, 361.8, 162, 68)]}
+    };
+    var lastLevel = 0;
+
+    function setScene(name) {
+        if (P.scene === name) return;
+        if (P.scene === 'levels') lastLevel = P.sel;
+        P.scene = name;
+        var sc = SCREENS[name];
+        P.sel = sc ? (name === 'levels' ? lastLevel : (sc.initial || 0)) : 0;
+        if (bridge && bridge.scene) { try { bridge.scene(name, !!sc); } catch (e) { } }
+        place();
+    }
+
+    // events from the game (SWF hooks)
+    var prevEvent = window.__mwEvent;
+    window.__mwEvent = function (e) {
+        if (prevEvent) { try { prevEvent.apply(this, arguments); } catch (x) { } }
+        switch (e) {
+            case 'showTC': setScene('title'); break;
+            case 'showStory': setScene('story'); break;
+            case 'showChoiceMenu': setScene('levels'); break;
+            case 'showTCLevel': setScene('levelintro'); break;
+            case 'launchLevel': case 'retryLevel': case 'nextLevel':
+                setScene('game');
+                if (P.invul) setTimeout(function () { callback('mwInvul', true); }, 300);   // stays on across levels
+                break;
+            case 'showMenu': setScene('menu'); P.pause = 1; break;
+            case 'menu.switchToHelpMenu': setScene('help'); P.helpFromMenu = true; break;
+            case 'menu.switchToQuitMenu': setScene('quit'); break;
+            case 'menu.switchToMenu': setScene('menu'); break;
+            case 'showHowtoPlayInGame': setScene('help'); P.helpFromMenu = false; P.pause = 1; break;
+            case 'closeHowToPlayInGame': setScene('game'); P.pause = 1; break;
+            case 'switchPause':
+                // the first switchPause after opening a menu is the pause itself; the next one is the resume
+                if (P.pause > 0) { P.pause--; }
+                else if (P.scene === 'menu' || P.scene === 'help' || P.scene === 'quit') setScene('game');
+                break;
+            case 'showWinMenu': setScene('win'); break;
+            case 'showLoseMenu': setScene('lose'); break;
+            case 'showFinalWinMenu': setScene('final'); break;
+        }
+    };
+
+    // ------------------------------------------------------------------ highlight
+    var hl = null;
+    function place() {
+        var sc = SCREENS[P.scene];
+        if (!opts.navigation || !sc) { if (hl) hl.style.display = 'none'; return; }
+        if (!hl) {
+            hl = document.createElement('div');
+            hl.id = 'mw-nav-highlight';
+            var st = document.createElement('style');
+            st.textContent = '#mw-nav-highlight{position:fixed;z-index:2147483646;pointer-events:none;box-sizing:border-box;'
+                + 'border:5px solid #ffe14d;border-radius:20px;box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 22px 6px rgba(255,225,77,.85),inset 0 0 12px rgba(255,225,77,.5);'
+                + 'transition:left .12s,top .12s,width .12s,height .12s;animation:mwpulse 1s ease-in-out infinite}'
+                + '@keyframes mwpulse{0%,100%{opacity:1}50%{opacity:.7}}';
+            document.head.appendChild(st);
+            document.body.appendChild(hl);
+        }
+        var b = sc.buttons[P.sel] || sc.buttons[0];
+        var tl = toPage(b.x - b.w / 2 - 4, b.y - b.h / 2 - 4), br = toPage(b.x + b.w / 2 + 4, b.y + b.h / 2 + 4);
+        hl.style.left = tl[0] + 'px'; hl.style.top = tl[1] + 'px';
+        hl.style.width = (br[0] - tl[0]) + 'px'; hl.style.height = (br[1] - tl[1]) + 'px';
+        hl.style.display = 'block';
+    }
+
+    // ------------------------------------------------------------------ clicks
+    function canvas() {
+        var p = player();
+        return (p && p.shadowRoot && p.shadowRoot.querySelector('canvas')) || p;
+    }
+    function clickFrame(x, y) {
+        var c = canvas();
+        if (!c) return;
+        var pt = toPage(x, y);
+        if (bridge && bridge.tap) { bridge.tap(pt[0], pt[1]); return; }   // the app: a real touch
+        ['pointermove', 'pointerdown', 'pointerup'].forEach(function (t, i) {
+            c.dispatchEvent(new PointerEvent(t, {clientX: pt[0], clientY: pt[1], bubbles: true, composed: true, pointerId: 1,
+                pointerType: 'mouse', isPrimary: true, button: 0, buttons: t === 'pointerdown' ? 1 : 0}));
+        });
+    }
+    function clickButton(b) { if (b) clickFrame(b.x, b.y); }
+    // a synthetic pointer is not a real one on Android (no mouse): Ruffle's pointer capture on it throws and the
+    // click is lost. Capture failures are harmless, so they are ignored.
+    ['setPointerCapture', 'releasePointerCapture'].forEach(function (m) {
+        var f = Element.prototype[m];
+        if (f) Element.prototype[m] = function (id) { try { return f.call(this, id); } catch (e) { } };
+    });
+    // the movie's callbacks check the argument count: onCheatAddCoins takes none, the others take one
+    var NO_ARGS = {mwCoins: true};
+    function callback(name, arg) {
+        var p = player();
+        try {
+            if (p && typeof p[name] === 'function') {
+                if (NO_ARGS[name]) p[name](); else p[name](arg === undefined ? null : arg);
+                return true;
+            }
+        } catch (e) { }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ gamepad actions
+    // up/down/left/right, ok (A), back (B), start, select. Returns true when the action was used.
+    window.__mwNav = function (action) {
+        var sc = SCREENS[P.scene];
+        if (P.scene === 'game') {
+            if (action === 'start') return callback('mwHelp', null);
+            if (action === 'select') return callback('mwSound', null);
+            return false;
+        }
+        if (!sc) return false;
+        var n = sc.buttons.length;
+        switch (action) {
+            case 'left': case 'right':
+                if (sc.left && sc.right) { clickButton(action === 'left' ? sc.left : sc.right); return true; }
+                if (sc.row) { P.sel = (P.sel + (action === 'left' ? n - 1 : 1)) % n; place(); }
+                return true;
+            case 'up': case 'down':
+                if (!sc.row && n > 1) { P.sel = (P.sel + (action === 'up' ? n - 1 : 1)) % n; place(); }
+                return true;
+            case 'ok':
+                clickButton(sc.buttons[P.sel]); return true;
+            case 'back':
+                if (sc.back !== undefined) clickButton(sc.buttons[sc.back]);
+                return true;
+            case 'start':
+                if (sc.start !== undefined) clickButton(sc.buttons[sc.start]);
+                else clickButton(sc.buttons[P.sel]);
+                return true;
+            case 'select':
+                return true;
+        }
+        return false;
+    };
+    window.__mwNavScene = function () { return P.scene; };
+    window.__mwCheat = function (name, arg) {
+        if (name === 'mwInvul') P.invul = !!arg;
+        return callback(name, arg);
+    };
+})();
