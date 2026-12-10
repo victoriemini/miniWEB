@@ -4,6 +4,13 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.18
+
+- O app reconhece o controle conectado, como o RetroArch: ao abrir o jogo aparece "Controle: Retroid Pocket Controller" (o nome que o Android informa, com fabricante e produto). Ao conectar ou desconectar um controle durante o jogo, aparece um aviso.
+- O gamepad na tela agora é automático: some quando há um controle físico (embutido ou externo) ou teclado/mouse externo, e aparece quando só há a tela de toque.
+- Menu de pausa: nova opção "Gamepad na tela: Automático / Sempre / Nunca".
+- Para os patches dos jogos: o modo de entrada (`gamepad`, `keyboard` ou `touch`), o nome do controle e a família (xbox, playstation, nintendo), com aviso quando mudam. Assim cada jogo pode ter um mapeamento para controle, outro para teclado e mouse e outro para o gamepad na tela.
+
 ## 0.15.17
 
 - Gamepad na tela durante o jogo, como nos emuladores: D-pad, A/B/X/Y, L1/R1, L2/R2, Select, Start e um botão ≡ que abre o menu de pausa. Cada toque vale como o botão do controle físico, então os mapeamentos de cada jogo, os patches e os menus funcionam igual.

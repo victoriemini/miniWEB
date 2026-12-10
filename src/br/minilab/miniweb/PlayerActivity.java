@@ -136,6 +136,15 @@ public class PlayerActivity extends Activity {
     private final Map<Integer, Runnable> turboRunners = new HashMap<>();
     private LinearLayout cheatBox;
     private VirtualPad pad;   // on-screen gamepad (shown while a game runs)
+    private InputDevices.Info input = InputDevices.scan();   // connected gamepad / keyboard and mouse / touch only
+    private boolean inputAnnounced;   // the "Controller: ..." message, once per game (like RetroArch)
+    private android.hardware.input.InputManager inputManager;
+    private final android.hardware.input.InputManager.InputDeviceListener inputListener =
+            new android.hardware.input.InputManager.InputDeviceListener() {
+                @Override public void onInputDeviceAdded(int id) { inputChanged(); }
+                @Override public void onInputDeviceRemoved(int id) { inputChanged(); }
+                @Override public void onInputDeviceChanged(int id) { inputChanged(); }
+            };
     private TextView hud;   // debug log on: live input panel
     /** keyboard key sent to the game → sources holding it (Android button or HAT direction) */
     private final Map<Integer, java.util.Set<Integer>> heldKeys = new HashMap<>();
@@ -285,6 +294,9 @@ public class PlayerActivity extends Activity {
     protected void onResume() {
         super.onResume();
         DebugLog.log("APP", "resume");
+        if (inputManager == null) inputManager = (android.hardware.input.InputManager) getSystemService(INPUT_SERVICE);
+        inputManager.registerInputDeviceListener(inputListener, ui);
+        inputChanged();
         if (!paused) web.onResume();
         enterFullscreen();
         startPlayTimer();
@@ -305,6 +317,7 @@ public class PlayerActivity extends Activity {
         releaseKeys();
         exportSave();
         web.onPause();
+        if (inputManager != null) inputManager.unregisterInputDeviceListener(inputListener);
         super.onPause();
     }
 
@@ -416,6 +429,12 @@ public class PlayerActivity extends Activity {
             exportSave();
             Toast.makeText(this, getString(R.string.game_saved), Toast.LENGTH_SHORT).show();
         });
+        final Button[] padItem = new Button[1];
+        padItem[0] = item(box, padModeLabel(), false, () -> {
+            String pm = Prefs.padMode(this);
+            Prefs.setPadMode(this, pm.equals("auto") ? "always" : pm.equals("always") ? "never" : "auto");
+            padItem[0].setText(padModeLabel());
+        });
         item(box, getString(R.string.use_screen_as_cover), false, this::useShotAsCover);
         item(box, getString(R.string.reload_game), false, () -> {
             exportSave();
@@ -435,6 +454,12 @@ public class PlayerActivity extends Activity {
         return m;
     }
 
+    private String padModeLabel() {
+        String m = Prefs.padMode(this);
+        return getString(R.string.pad_mode) + ": " + getString(m.equals("always") ? R.string.pad_always
+                : m.equals("never") ? R.string.pad_never : R.string.pad_auto);
+    }
+
     private Button item(LinearLayout box, String text, boolean primary, Runnable action) {
         Button b = Ui.button(this, text, primary);
         b.setOnClickListener(v -> action.run());
@@ -444,10 +469,49 @@ public class PlayerActivity extends Activity {
         return b;
     }
 
+    /**
+     * A device was connected or removed (or the activity came back): new mode, a message as in RetroArch, the
+     * on-screen gamepad shown or hidden, and the game's patch told (window.__miniwebInput(mode, name, family)).
+     */
+    private void inputChanged() {
+        InputDevices.Info now = InputDevices.scan(), before = input;
+        input = now;
+        if (!now.sameAs(before)) {
+            DebugLog.log("INPUT", now.toString());
+            if (gameRunning) {
+                for (String g : before.gamepads) if (!now.gamepads.contains(g)) toast(getString(R.string.input_gamepad_gone, g));
+                if (!now.gamepads.isEmpty() && !now.gamepads.equals(before.gamepads)) announceInput();
+                else if (!now.mode.equals(before.mode)) announceInput();
+            }
+            notifyInputMode();
+        }
+        updatePad();
+    }
+
+    /** "Controller: Retroid Pocket Controller", "Keyboard and mouse" or "Touch screen: on-screen gamepad". */
+    private void announceInput() {
+        inputAnnounced = true;
+        String m = input.mode.equals(InputDevices.GAMEPAD) ? getString(R.string.input_gamepad, input.gamepad)
+                : input.mode.equals(InputDevices.KEYBOARD) ? getString(R.string.input_keyboard) : getString(R.string.input_touch);
+        toast(m);
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    private void notifyInputMode() {
+        if (web == null || !gameRunning) return;
+        web.evaluateJavascript("window.__miniwebInput&&window.__miniwebInput(" + JSONObject.quote(input.mode) + ","
+                + JSONObject.quote(input.gamepad) + "," + JSONObject.quote(input.family) + ")", null);
+    }
+
     /** The on-screen gamepad shows while a game runs (not over the pause menu or a notice). */
     private void updatePad() {
         if (pad == null) return;
-        boolean show = gameRunning && !paused && notice.getVisibility() != View.VISIBLE;
+        String m = Prefs.padMode(this);
+        boolean wanted = m.equals("always") || (!m.equals("never") && input.mode.equals(InputDevices.TOUCH));
+        boolean show = wanted && gameRunning && !paused && notice.getVisibility() != View.VISIBLE;
         if (!show) pad.releaseAll();
         pad.setVisibility(show ? View.VISIBLE : View.GONE);
     }
@@ -575,6 +639,7 @@ public class PlayerActivity extends Activity {
     private void open(Intent i) {
         stopPlayTimer();
         gameRunning = false;
+        inputAnnounced = false;
         updatePad();
         final Uri uri = i != null ? i.getData() : null;
         String p = null;
@@ -1060,6 +1125,8 @@ public class PlayerActivity extends Activity {
                 if (url != null && url.endsWith(BOOT)) return;
                 gameRunning = true;
                 updatePad();
+                if (!inputAnnounced) announceInput();
+                notifyInputMode();
                 startPlayTimer();
                 connectionNotified = false;
                 ui.removeCallbacks(takeScreenshot);
@@ -1580,6 +1647,25 @@ public class PlayerActivity extends Activity {
     }
 
     private class Bridge {
+        /** Pack script: "gamepad", "keyboard" (keyboard and mouse) or "touch" (on-screen gamepad only). Changes
+         *  arrive in window.__miniwebInput(mode, name, family). */
+        @JavascriptInterface
+        public String inputMode() {
+            return input.mode;
+        }
+
+        /** Pack script: name of the connected gamepad ("Retroid Pocket Controller"), or "". */
+        @JavascriptInterface
+        public String inputName() {
+            return input.gamepad;
+        }
+
+        /** Pack script: gamepad family from its vendor: "xbox", "playstation", "nintendo" or "". */
+        @JavascriptInterface
+        public String inputFamily() {
+            return input.family;
+        }
+
         /** Pack script: screen shown by the game; menu = the gamepad navigates it (no keys reach the game). */
         @JavascriptInterface
         public void scene(String name, boolean menu) {
