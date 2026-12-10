@@ -47,6 +47,7 @@ Leia antes de começar:
 - `patch.js` do jogo: copie o do Fight-O-Sphere e troque a tabela `SCREENS` (botões em coordenadas do quadro original, tirados do XML de GUI ou de `sprites.py`), o mapeamento de eventos para cenas e as regras de layout.
 - Navegação: o cursor do app aponta o botão (acende o hover), A clica com toque real, D-pad troca de botão, Start/B conforme a tela.
 - Instruções: troque textos de tecla por `{Space}` etc. via `replace`; ícones desenhados, como em `keysprite.py`.
+- Gamepad na tela (`touchPad` no `patch.json`): só os botões que o jogo usa, posições para paisagem e retrato, e `send` para atalhos (ex.: B como pular). Combine o layout com o Victor.
 - Um mapeamento por tipo de entrada (pedido do Victor): controle, teclado e mouse, gamepad na tela. O `patch.js` lê `MiniWebPad.inputMode()` e escuta `window.__miniwebInput`. No modo `keyboard`, deixe o jogo como o original (teclas e mouse dele, sem navegação forçada nem cursor do app). Nos modos `gamepad` e `touch`, use a navegação e as instruções com botões. A família do controle (`inputFamily`) permite mostrar o botão certo nas instruções (A/B do Xbox, ✕/○ do PlayStation, A/B trocados no Nintendo) [PLANEJADO; o Fight-O-Sphere ainda não usa].
 - Save: confira que sobrevive a fechar e a `force-stop`; se não, gancho com `flush`.
 

@@ -49,6 +49,12 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 - `files`: cada arquivo servido pode receber um `.swfpatch` ou trocas de texto (`replace`). `option` liga a entrada a uma opção das configurações do jogo. `needs`: `space` (o perfil tem um botão no Espaço) ou `spaceKey` (e o rótulo dele cabe numa tecla, até 2 letras).
 - Vários `.swfpatch` para o mesmo arquivo são **encadeados**: cada um tem de ser gerado a partir do resultado do anterior (o SHA-1 confere). Ex.: `main-keys-hang.swfpatch` sai de mainK → mainKH, não do original. Se o SHA não bate, o app pula o patch em silêncio.
 - `keyboard` é o perfil de controle do pacote; `turbo` repete a tecla enquanto o botão está pressionado; `stickKeys` faz o analógico esquerdo mandar setas; `l2Cursor`: L2 segurado + D-pad move o cursor sem navegar.
+- `touchPad` (app 0.15.19, commit `5e8a8ef`): o gamepad na tela daquele jogo; sem ele, vale o layout padrão (`assets/pad/default.json`, cujo `_doc` explica o formato).
+  - `landscape` e `portrait` têm `area` (`screen`, ou `belowGame` em retrato, a área livre embaixo do quadrado 1:1) e `controls`.
+  - Tipos: `dpad`, `abxy`, `button` (`shape` round com `r`, ou rect com `w`/`h`). Chaves: A B X Y L1 R1 L2 R2 START SELECT MENU (MENU abre a pausa do miniWEB).
+  - Posição: `anchor` (tl t tr l c r bl b br) e `x`, `y` em unidades do menor lado da área, medidos para dentro.
+  - `send` faz um botão agir como outro, ex.: `{"B": "DPAD_UP"}` (aceita as chaves e DPAD_UP/DOWN/LEFT/RIGHT).
+  - Exemplo: Fight-O-Sphere, só D-pad, A e B (B = pular); sem MENU, a pausa fica no voltar do Android.
 - `cheats` aparecem no menu de pausa do miniWEB e chamam callbacks injetados no jogo (`scene`: só ativos naquela cena).
 - `script` (`patch.js`) roda na página do Flash. Opções chegam em `window.__mwPatchOpts`; a ponte do app é `window.MiniWebPad` (`scene`, `cursorAt`, `cursorHand`, `safeTop`, toque real).
 - Tipo de entrada (app 0.15.18, commit `9bc1a0a`):
