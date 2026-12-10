@@ -148,10 +148,11 @@ final class Updater {
     static String plain(String md) {
         StringBuilder out = new StringBuilder();
         for (String line : md.replace("\r", "").split("\n")) {
-            if (line.matches("(?i)\\s*(SHA-256|APK).*[0-9a-f]{64}.*")) continue;   // checksum line: not for people
+            if (line.trim().equals("---")) break;   // build number and checksum follow: not for people
             line = line.replaceFirst("^#+\\s*", "")
                     .replaceFirst("^(\\s*)[-*]\\s+", "$1• ")
                     .replaceAll("\\*\\*(.+?)\\*\\*", "$1")
+                    .replaceAll("(?<![\\w*])\\*([^*\\s][^*]*?)\\*(?![\\w*])", "$1")
                     .replaceAll("`([^`]*)`", "$1")
                     .replaceAll("\\[([^\\]]+)\\]\\([^)]+\\)", "$1");
             out.append(line).append('\n');

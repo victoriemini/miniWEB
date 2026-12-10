@@ -4,6 +4,11 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.4
+
+- Janela de novidades da atualização mais limpa: sem marcas de formatação nem a linha técnica do SHA-256.
+- Testado: a 0.15.3 se atualizou pelo próprio app no Retroid Pocket Classic.
+
 ## 0.15.3
 
 - **Atualização pelo próprio app.** Em Configurações avançadas → Atualizações: procurar sozinho ao abrir a biblioteca (no máximo a cada 6 horas), escolher o canal (*Nightly* = todas as builds de teste; *Estável* = só versões finais) e procurar agora. Mostra as novidades de todas as versões que você ainda não tem, baixa o APK do GitHub, confere o tamanho e o SHA-256 e instala (o Android pede confirmação na primeira vez).
