@@ -4,6 +4,10 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.21
+
+- Fight-O-Sphere com controle ou gamepad na tela: o dedo volta a funcionar nas duas bandeiras do placar (som e "?"). No resto do jogo o toque continua ignorado, e o cursor volta ao botão selecionado.
+
 ## 0.15.20
 
 - Os patches dos jogos agora podem mudar conforme o modo de entrada (controle, teclado e mouse, ou toque): partes do patch que só valem em alguns modos, e se o toque do dedo no jogo chega até ele em cada modo.
