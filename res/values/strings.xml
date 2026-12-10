@@ -139,7 +139,7 @@
     <string name="gamepad_api">Gamepad</string>
     <string name="general">General</string>
     <string name="help">Help</string>
-    <string name="help_text">In the library:\n• A: opens the game page (there, A again plays)\n• Y: quick game options (favorite, cover, settings)\n• X: search   • Select: sort and view\n• L1/R1: switch tab   • Start: settings\n\nIn game:\n• Back: pause menu (resume, save, cover, reload, exit)\n• Select+Start for 1 s: exits saving\n• Flash games: the stick moves the cursor; A or R2 clicks\n\nGames: .web files (a .zip with index.html) or .swf (Flash).</string>
+    <string name="help_text">In the library:\n• A: opens the game page (there, A again plays)\n• Y: quick game options (favorite, cover, settings)\n• X: search   • Select: sort and view\n• L1/R1: switch tab   • Start: settings\n\nIn game:\n• Back: pause menu (resume, save, cover, reload, exit)\n• Select+Start for 1 s: exits saving (except patched games, which use Start and Select)\n• Flash games: the stick moves the cursor; A or R2 clicks\n\nGames: .web files (a .zip with index.html) or .swf (Flash).</string>
     <string name="hint_open">Open</string>
     <string name="hint_options">Options</string>
     <string name="hint_tabs">Stores</string>
@@ -326,4 +326,8 @@
     <string name="game_patches_hint">Changes applied while the game runs; the game file is never modified</string>
     <string name="patches_on">Patches on</string>
     <string name="patches_off">Patches off</string>
+    <string name="exit_confirm_title">Exit the game?</string>
+    <string name="exit_confirm_msg">Your progress is saved when you exit.</string>
+    <string name="confirm_exit">Confirm before exiting</string>
+    <string name="confirm_exit_desc">Asks before closing the game from the pause menu.</string>
 </resources>

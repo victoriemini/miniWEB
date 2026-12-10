@@ -55,6 +55,7 @@ final class GamePatch {
 
     /** The game's pack, or null when there is none. */
     static JSONObject read(Context c, String fpId) {
+        lang = c.getResources().getConfiguration().getLocales().get(0).getLanguage();
         if (fpId == null || !fpId.matches("[A-Za-z0-9-]+")) return null;
         try (InputStream in = c.getAssets().open("patches/" + fpId + "/patch.json")) {
             return new JSONObject(new String(readAll(in), StandardCharsets.UTF_8));
@@ -87,10 +88,13 @@ final class GamePatch {
     }
 
     /** Text in the app language (objects {pt, en}) or the plain string. */
+    /** The app's interface language (it can be fixed in the settings, apart from the device's). */
+    private static String lang;
+
     static String label(Object o) {
         if (o instanceof JSONObject) {
             JSONObject l = (JSONObject) o;
-            String lang = Locale.getDefault().getLanguage();
+            String lang = GamePatch.lang != null ? GamePatch.lang : Locale.getDefault().getLanguage();
             return l.has(lang) ? l.optString(lang) : l.optString("en", l.optString("pt", ""));
         }
         return o == null ? "" : String.valueOf(o);

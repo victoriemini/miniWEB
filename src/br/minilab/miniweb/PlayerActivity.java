@@ -301,6 +301,22 @@ public class PlayerActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
     }
 
+    /** "Exit" in the pause menu: asks first, unless turned off in Advanced settings. */
+    private void confirmExit() {
+        if (!Prefs.confirmExit(this)) {
+            exitGame();
+            return;
+        }
+        android.app.AlertDialog d = Ui.dialog(this).setTitle(R.string.exit_confirm_title).setMessage(R.string.exit_confirm_msg)
+                .setPositiveButton(R.string.exit, (x, w) -> exitGame())
+                .setNegativeButton(R.string.cancel, null).create();
+        d.setOnShowListener(x -> {
+            View no = d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE);
+            if (no != null) no.requestFocus();   // the default answer keeps playing
+        });
+        d.show();
+    }
+
     /** Exits saving: asks the game for the save and closes when it answers (or after 2.5 s). */
     private void exitGame() {
         if (exiting) return;
@@ -368,7 +384,7 @@ public class PlayerActivity extends Activity {
             closePauseMenu();
             ui.postDelayed(() -> { if (web != null) web.reload(); }, 600);
         });
-        item(box, getString(R.string.exit), false, this::exitGame);
+        item(box, getString(R.string.exit), false, this::confirmExit);
         TextView hint = Ui.textView(this, getString(R.string.pause_hint), 12, Ui.TEXT2);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, Ui.dp(this, 10), 0, 0);
@@ -423,7 +439,9 @@ public class PlayerActivity extends Activity {
             web.evaluateJavascript("window.__miniwebPause&&window.__miniwebPause()", null);
             // Flash game: Ruffle pauses internally; WebView.onPause() with its WebGL alive freezes the app drawing
             if (swfUrl == null && !flashpoint) web.onPause();
-            pauseMenuFirst.requestFocus();
+            // the patch's menu clicks are real touches, which put the window in touch mode: plain requestFocus()
+            // fails there, and the first D-pad press would only bring the focus back
+            pauseMenuFirst.requestFocusFromTouch();
         };
         View d = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 26 && d.getWidth() > 0 && d.getHeight() > 0) {
@@ -1678,7 +1696,8 @@ public class PlayerActivity extends Activity {
             if (e.getAction() != KeyEvent.ACTION_MULTIPLE) keyButtons[idx] = pressed ? 1f : 0f;
             if ((idx == 8 || idx == 9) && e.getRepeatCount() == 0) {
                 ui.removeCallbacks(selectStart);
-                if (keyButtons[8] > 0 && keyButtons[9] > 0) ui.postDelayed(selectStart, 1000);
+                // games whose patch gives Start and Select their own functions exit only from the pause menu
+                if (keyButtons[8] > 0 && keyButtons[9] > 0 && !(pack != null && patchNav())) ui.postDelayed(selectStart, 1000);
             }
             if (!gamepadConnected) {
                 gamepadConnected = true;
@@ -1996,15 +2015,11 @@ public class PlayerActivity extends Activity {
                 String a = dpadAction(c);
                 if (c == KeyEvent.KEYCODE_BUTTON_A) a = "ok";
                 else if (c == KeyEvent.KEYCODE_BUTTON_B) a = "back";
-                else if (c == KeyEvent.KEYCODE_BUTTON_START) a = "start";
-                else if (c == KeyEvent.KEYCODE_BUTTON_SELECT) a = "select";
+                if (startOrSelect(c, pressed, repeat)) return true;
                 if (first) nav(a);
                 return true;
             }
-            if (c == KeyEvent.KEYCODE_BUTTON_START || c == KeyEvent.KEYCODE_BUTTON_SELECT) {
-                if (first) nav(c == KeyEvent.KEYCODE_BUTTON_START ? "start" : "select");
-                return true;
-            }
+            if (startOrSelect(c, pressed, repeat)) return true;
         }
         if (l2Cursor && c == KeyEvent.KEYCODE_BUTTON_L2 && first) releaseKeys();
         Integer t;
@@ -2016,6 +2031,25 @@ public class PlayerActivity extends Activity {
             return true;
         }
         return false;
+    }
+
+    private boolean startDown, selectDown, startSelectCombo;
+
+    /** Start and Select act on release, and not at all when pressed together (Select+Start is the exit combo). */
+    private boolean startOrSelect(int c, boolean pressed, int repeat) {
+        boolean start = c == KeyEvent.KEYCODE_BUTTON_START;
+        if (!start && c != KeyEvent.KEYCODE_BUTTON_SELECT) return false;
+        if (pressed) {
+            if (repeat == 0) {
+                if (start) startDown = true; else selectDown = true;
+                if (startDown && selectDown) startSelectCombo = true;
+            }
+            return true;
+        }
+        if (start) startDown = false; else selectDown = false;
+        if (!startSelectCombo) nav(start ? "start" : "select");
+        if (!startDown && !selectDown) startSelectCombo = false;
+        return true;
     }
 
     /** A short touch at a page point (CSS pixels); the stick cursor stays where it is. */

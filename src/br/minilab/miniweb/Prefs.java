@@ -45,6 +45,8 @@ final class Prefs {
         return base.createConfigurationContext(cfg);
     }
 
+    static boolean confirmExit(Context c) { return sp(c).getBoolean("confirmExit", true); }
+    static void setConfirmExit(Context c, boolean v) { sp(c).edit().putBoolean("confirmExit", v).apply(); }
     static boolean setupDone(Context c) { return sp(c).getBoolean("assistente", false); }
     static void setSetupDone(Context c, boolean v) { sp(c).edit().putBoolean("assistente", v).apply(); }
 

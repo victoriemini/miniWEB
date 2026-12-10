@@ -31,7 +31,11 @@
             + 'px!important;height:' + H + 'px!important;transform:scale(' + s + ');transform-origin:0 0;max-width:none!important;max-height:none!important';
         place();
     }
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', function () {
+        fit();
+        // the HUD is anchored to the stage top when a level starts: anchor it again for the new stage height
+        setTimeout(function () { if (P.scene === 'game') callback('mwHud', null); }, 250);
+    });
     [50, 300, 1000, 2500].forEach(function (t) { setTimeout(fit, t); });
 
     // a point of the 600x400 frame -> page coordinates (the frame is centered in the stage)
@@ -52,6 +56,20 @@
         final: {buttons: [B(299.6, 361.8, 162, 68)]}
     };
     var lastLevel = 0;
+
+    // level states from the game's save ("l:<state><coins><flag>..." in the session string; state l = locked)
+    function lockedLevels() {
+        try {
+            for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i);
+                if (!/CN_AdventureTime4_2_STANDALONE$/.test(k)) continue;
+                var m = /l:([a-z0-9]+)\|/.exec(atob(localStorage.getItem(k)));
+                if (!m) return [];
+                return (m[1].match(/[a-z]\d*/g) || []).map(function (t) { return t.charAt(0) === 'l'; });
+            }
+        } catch (e) { }
+        return [];
+    }
 
     function setScene(name) {
         if (P.scene === name) return;
@@ -165,7 +183,14 @@
         switch (action) {
             case 'left': case 'right':
                 if (sc.left && sc.right) { clickButton(action === 'left' ? sc.left : sc.right); return true; }
-                if (sc.row) { P.sel = (P.sel + (action === 'left' ? n - 1 : 1)) % n; place(); }
+                if (sc.row) {
+                    var lock = P.scene === 'levels' ? lockedLevels() : [], s = P.sel;
+                    for (var i = 0; i < n; i++) {   // skip locked levels
+                        s = (s + (action === 'left' ? n - 1 : 1)) % n;
+                        if (!lock[s]) break;
+                    }
+                    P.sel = s; place();
+                }
                 return true;
             case 'up': case 'down':
                 if (!sc.row && n > 1) { P.sel = (P.sel + (action === 'up' ? n - 1 : 1)) % n; place(); }

@@ -30,11 +30,11 @@
 - **Idioma**: a interface segue o idioma do aparelho (português ou inglês; outros idiomas caem no inglês). Dá para fixar um idioma em Configurações avançadas → Idioma.
 - **Backup**: exporta e importa configurações, perfis, ajustes por jogo, capas escolhidas e saves da pasta de dados (`/sdcard/miniWEB-backup`). O assistente oferece restaurar ao reinstalar.
 - **Por jogo** (página do jogo, ou segurar/Y na biblioteca): favorito, perfil de controle, controle virtual, cursor, orientação, capa, apagar save. O tempo de jogo é contado só com o jogo aberto e fora do menu de pausa.
-- **Sair**: pelo menu de pausa ou Select+Start por 1 s, sempre salvando. Aberto pelo Cocoon/ES-DE, o player sai também dos recentes, para o launcher não achá-lo "já aberto" na próxima vez.
+- **Sair**: pelo menu de pausa (com confirmação, que dá para desligar em Configurações avançadas → Confirmar antes de sair) ou Select+Start por 1 s, sempre salvando. Em jogos com patch que dá função própria a Start e Select (como o Fight-O-Sphere), só pelo menu de pausa. Aberto pelo Cocoon/ES-DE, o player sai também dos recentes, para o launcher não achá-lo "já aberto" na próxima vez.
 - `.gz` e `.br` servidos descomprimidos (Unity WebGL comprimido).
 - **Patches de jogo** (`assets/patches/<id do Flashpoint>/`): melhorias que o app aplica ao servir o jogo, sem mudar o arquivo do jogo. Cada pacote liga e desliga inteiro ou por opção nas configurações do jogo (seção "Patches"). O primeiro é o **Fight-O-Sphere** (Adventure Time):
-  - **Tela responsiva**: ocupa qualquer proporção de 16:9 a 1:1 (testado em 16:9, 4:3, 1240x1080 e 1:1), com o placar preso ao topo.
-  - **Navegação só com o controle**: destaque amarelo em todos os menus (título, história, seleção de fase, ajuda, pausa do jogo, vitória, derrota). Start abre o menu "?" do jogo e Select liga/desliga o som.
+  - **Tela responsiva**: ocupa qualquer proporção de 16:9 a 1:1 (testado em 16:9, 4:3, 1240x1080 e 1:1), com o placar preso ao topo, mesmo se a tela mudar de tamanho durante a fase.
+  - **Navegação só com o controle**: destaque amarelo em todos os menus (título, história, seleção de fase, ajuda, pausa do jogo, vitória, derrota); fases bloqueadas são puladas. Start abre e fecha o menu "?" do jogo e Select liga/desliga o som (os dois agem ao soltar e não fecham o jogo juntos).
   - **Instruções dinâmicas**: o texto e a tecla de espaço da ajuda mostram o botão do perfil ativo (ex.: "A").
   - **Perfil de controle**: A/B pulam (espaço), X/Y são turbo, analógico esquerdo e D-pad andam. Analógico direito move o cursor e R2 clica; L2 segurado + D-pad também move o cursor.
   - **Trapaças no menu de pausa**: invencível, +100 moedas, vencer a fase, perder a fase.

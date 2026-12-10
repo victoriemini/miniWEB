@@ -29,7 +29,8 @@
   "method": "initialize",
   "callbacks": {
    "mwHelp": "onClickHelp",
-   "mwSound": "soundClicked"
+   "mwSound": "soundClicked",
+   "mwHud": "updateVolume"
   }
  },
  {
@@ -142,5 +143,63 @@
    ]
   ],
   "note": "the game stores its progress without flush(); Flash Player wrote it at exit, Ruffle only on flush"
+ },
+ {
+  "class": "\\.hud\\.Hud$",
+  "method": "updateVolume",
+  "patch": "responsive",
+  "code": [
+   "getlocal0",
+   [
+    "getproperty",
+    "stage"
+   ],
+   [
+    "iffalse",
+    "skip"
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "y"
+   ],
+   [
+    "pushshort",
+    1000
+   ],
+   "negate",
+   [
+    "iflt",
+    "skip"
+   ],
+   "getlocal0",
+   [
+    "pushshort",
+    400
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "stage"
+   ],
+   [
+    "getproperty",
+    "stageHeight"
+   ],
+   "subtract",
+   [
+    "pushbyte",
+    2
+   ],
+   "divide",
+   [
+    "setproperty",
+    "y"
+   ],
+   [
+    "label",
+    "skip"
+   ]
+  ]
  }
 ]

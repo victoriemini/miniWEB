@@ -139,7 +139,7 @@
     <string name="gamepad_api">Controle (Gamepad)</string>
     <string name="general">Geral</string>
     <string name="help">Ajuda</string>
-    <string name="help_text">Na biblioteca:\n• A: abre a página do jogo (lá, A de novo joga)\n• Y: opções rápidas do jogo (favoritar, capa, configurações)\n• X: buscar   • Select: ordenar e exibir\n• L1/R1: troca de aba   • Start: configurações\n\nDurante o jogo:\n• Voltar: menu de pausa (continuar, salvar, capa, recarregar, sair)\n• Select+Start por 1 s: sai salvando\n• Jogos Flash: o analógico move o cursor; A ou R2 clica\n\nJogos: arquivos .web (um .zip com o index.html) ou .swf (Flash).</string>
+    <string name="help_text">Na biblioteca:\n• A: abre a página do jogo (lá, A de novo joga)\n• Y: opções rápidas do jogo (favoritar, capa, configurações)\n• X: buscar   • Select: ordenar e exibir\n• L1/R1: troca de aba   • Start: configurações\n\nDurante o jogo:\n• Voltar: menu de pausa (continuar, salvar, capa, recarregar, sair)\n• Select+Start por 1 s: sai salvando (menos em jogos com patch, que usam Start e Select)\n• Jogos Flash: o analógico move o cursor; A ou R2 clica\n\nJogos: arquivos .web (um .zip com o index.html) ou .swf (Flash).</string>
     <string name="hint_open">Abrir</string>
     <string name="hint_options">Opções</string>
     <string name="hint_tabs">Lojas</string>
@@ -326,4 +326,8 @@
     <string name="game_patches_hint">Mudanças aplicadas enquanto o jogo roda; o arquivo do jogo nunca é alterado</string>
     <string name="patches_on">Patches ligados</string>
     <string name="patches_off">Patches desligados</string>
+    <string name="exit_confirm_title">Sair do jogo?</string>
+    <string name="exit_confirm_msg">O progresso é salvo ao sair.</string>
+    <string name="confirm_exit">Confirmar antes de sair</string>
+    <string name="confirm_exit_desc">Pergunta antes de fechar o jogo pelo menu de pausa.</string>
 </resources>

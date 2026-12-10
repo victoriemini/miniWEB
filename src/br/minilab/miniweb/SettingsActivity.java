@@ -162,6 +162,11 @@ public class SettingsActivity extends BaseActivity {
         add(Ui.titleView(this, getString(R.string.advanced_settings)));
         add(Ui.sectionView(this, getString(R.string.general)));
         add(Ui.row(this, getString(R.string.language), languageName(Prefs.language(this)), null, v -> chooseLanguage()));
+        final android.widget.TextView ce = Ui.textView(this, getString(Prefs.confirmExit(this) ? R.string.on : R.string.off), 15, Ui.ACCENT);
+        add(Ui.row(this, getString(R.string.confirm_exit), getString(R.string.confirm_exit_desc), ce, v -> {
+            Prefs.setConfirmExit(this, !Prefs.confirmExit(this));
+            ce.setText(Prefs.confirmExit(this) ? R.string.on : R.string.off);
+        }));
         add(Ui.sectionView(this, getString(R.string.custom_paths)));
         String dataFolder = Prefs.chosenDataDir(this);
         String path = Prefs.dataDir(this).getPath();

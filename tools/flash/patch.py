@@ -81,7 +81,7 @@ OPS0 = {'getlocal0': 0xd0, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 
         'convert_d': 0x75, 'greaterthan': 0xaf, 'lessthan': 0xad}
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
 OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f}
-OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10}
+OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17}
 
 def assemble(pool, ops, traitmn=None):
     """Tiny AVM2 assembler: ops like "getlocal0", ["getproperty", "stage"], ["getlex", "pkg::Name"],
