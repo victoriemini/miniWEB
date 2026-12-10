@@ -4,6 +4,10 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.6
+
+- Fight-O-Sphere em tela cheia: o fundo escuro dos menus (pausa, How to play, sair) cobre a tela inteira, e as placas com correntes (Menu, How to play, seleção de fase, Level, vitória, Try again, final) ficam penduradas na borda de cima, como o HUD.
+
 ## 0.15.5
 
 - No Android 12 ou mais novo, depois da primeira atualização feita pelo app, as próximas instalam sem pedir confirmação de novo.

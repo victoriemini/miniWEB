@@ -83,7 +83,7 @@ def parse_abc(b):
             for _ in range(a.u30()): a.u30(); a.o += 1
         if fl & 0x80:
             for _ in range(pc): a.u30()
-        a.methods.append(dict(name=a.strs[nm] if nm else '', params=pc, body=None))
+        a.methods.append(dict(name=a.strs[nm] if nm else "", params=pc, ptypes=pts, body=None))
     n = a.u30()
     for _ in range(n):
         a.u30()

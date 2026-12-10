@@ -1,0 +1,8 @@
+{
+  "file": "main.swf",
+  "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win)",
+  "cover": {"218": [10, -2700, -1800], "222": [10, -2700, -1800], "327": [10, -2700, -1800]},
+  "hang": [50, 52, 54],
+  "hangSkip": [355, 356],
+  "titles": [352, 325, 62, 213, 191, 152]
+}

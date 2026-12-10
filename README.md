@@ -96,7 +96,7 @@ Certificado oficial (SHA-256): `8e:cf:f9:b7:6e:06:da:74:ac:dc:b5:f4:b6:09:ea:41:
 - `tools/build_flashpoint_catalog.py <flashpoint.sqlite> [--updates <pasta>] [--skip tools/flashpoint_unavailable.txt]`: gera `assets/flashpoint/catalog.json` (catálogo embutido) a partir do banco do Flashpoint (`https://download.flashpointarchive.org/flashpoint.sqlite`, ~400 MB, baixado uma vez e fora do repositório). O banco é de 2024; `--updates` aplica as mudanças posteriores e `--skip` tira os jogos cujo zip sumiu do servidor.
 - `tools/fetch_fpfss_updates.py <data> <pasta>`: baixa da API do Flashpoint (FPFSS, a mesma que o launcher sincroniza) as mudanças feitas depois da data (~45 páginas, ~200 MB para 2024 → hoje; retomável).
 - `tools/virtual_gamepad.py <roll|fast|mash>`: gamepad virtual para o emulador (comando `uinput` do Android, D-pad como eixo HAT ou teclas), com sequências de tempo exato para reproduzir problemas de controle.
-- `tools/flash/`: ferramentas dos patches de jogos Flash. `swf.py` (leitura de SWF e ABC), `patch.py` (injeta ganchos em métodos AS3 a partir de um `.hooks.json`), `sprites.py` e `keysprite.py` (troca de sprites), `swfdiff.py` (gera o `.swfpatch` a partir do original e do patcheado).
+- `tools/flash/`: ferramentas dos patches de jogos Flash. `swf.py` (leitura de SWF e ABC), `patch.py` (injeta ganchos em métodos AS3 a partir de um `.hooks.json`), `sprites.py` e `keysprite.py` (troca de sprites), `hang.py` (fundos que cobrem a tela e placas presas ao topo), `swfdiff.py` (gera o `.swfpatch` a partir do original e do patcheado).
 - `tools/test-game/`: jogo de teste que verifica `.gz`/`.br`, saves (localStorage + IndexedDB), bloqueio de rede, pausa (quadros/s e estado do áudio) e teclas (`adb logcat | grep TEST`).
 
 ## Licença

@@ -76,12 +76,12 @@ def hook_code(pool, event, args):
     c += bytes([0x4f]) + u30(call) + u30(2 + len(args))
     return bytes(c), 3 + len(args)
 
-OPS0 = {'getlocal0': 0xd0, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
-        'divide': 0xa3, 'returnvalue': 0x48, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
-        'convert_d': 0x75, 'greaterthan': 0xaf, 'lessthan': 0xad}
+OPS0 = {'getlocal0': 0xd0, 'getlocal1': 0xd1, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
+        'divide': 0xa3, 'returnvalue': 0x48, 'returnvoid': 0x47, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
+        'convert_d': 0x75, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad}
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
 OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f}
-OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17}
+OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17, 'ifne': 0x14}
 
 def assemble(pool, ops, traitmn=None):
     """Tiny AVM2 assembler: ops like "getlocal0", ["getproperty", "stage"], ["getlex", "pkg::Name"],

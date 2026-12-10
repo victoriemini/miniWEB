@@ -10,6 +10,8 @@
   "files": [
     {"path": "CNAdventureTime4.swf", "swfpatch": "CNAdventureTime4.swfpatch"},
     {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey"},
+    {"path": "main.swf", "swfpatch": "main-hang.swfpatch", "option": "responsive"},
+    {"path": "main.swf", "swfpatch": "main-keys-hang.swfpatch", "option": "responsive"},
     {"path": "strings.xml", "option": "instructions", "needs": "space", "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}},
     {"path": "strings/strings.xml", "option": "instructions", "needs": "space", "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}}
   ],
