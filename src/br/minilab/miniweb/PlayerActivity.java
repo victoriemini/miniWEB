@@ -121,6 +121,7 @@ public class PlayerActivity extends Activity {
     private final Runnable cursorMover = this::cursorMover;
     private final Runnable hideCursor = () -> { if (cursor != null && !cursorPressed) cursor.setVisibility(View.GONE); };
     private boolean hatUp, hatDown, hatLeft, hatRight, triggerClick, cursorMoving;
+    private TextView hud;   // debug log on: live input panel
     /** keyboard key sent to the game → sources holding it (Android button or HAT direction) */
     private final Map<Integer, java.util.Set<Integer>> heldKeys = new HashMap<>();
 
@@ -158,6 +159,8 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        DebugLog.init(this);
+        DebugLog.log("APP", "player opened " + getIntent().getStringExtra("path"));
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -194,6 +197,18 @@ public class PlayerActivity extends Activity {
         cursor.setVisibility(View.GONE);
         int lc = Ui.dp(this, 26);
         screen.addView(cursor, new FrameLayout.LayoutParams(lc, lc));
+        if (DebugLog.on()) {
+            hud = new TextView(this);
+            hud.setTextColor(Color.WHITE);
+            hud.setTextSize(11);
+            hud.setTypeface(android.graphics.Typeface.MONOSPACE);
+            hud.setBackgroundColor(0x99000000);
+            hud.setPadding(12, 6, 12, 6);
+            hud.setFocusable(false);
+            hud.setClickable(false);
+            screen.addView(hud, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
+            updateHud();
+        }
         menu = buildPauseMenu();
         screen.addView(menu, new FrameLayout.LayoutParams(-1, -1));
         setContentView(screen);
@@ -220,6 +235,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        DebugLog.log("APP", "resume");
         if (!paused) web.onResume();
         enterFullscreen();
         startPlayTimer();
@@ -234,6 +250,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     protected void onPause() {
+        DebugLog.log("APP", "pause");
         stopPlayTimer();
         ui.removeCallbacks(periodicSave);
         releaseKeys();
@@ -257,6 +274,7 @@ public class PlayerActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        DebugLog.log("APP", "window focus " + hasFocus);
         if (hasFocus) enterFullscreen();
         else if (web != null) releaseKeys();
     }
@@ -361,6 +379,7 @@ public class PlayerActivity extends Activity {
     /** Takes a screenshot (for "Use as cover"), releases the game buttons and shows the menu. */
     private void openPauseMenu() {
         if (paused || exiting) return;
+        DebugLog.log("APP", "pause menu");
         if (!gameRunning) {
             exitGame();
             return;
@@ -418,6 +437,7 @@ public class PlayerActivity extends Activity {
 
     private void closePauseMenu() {
         if (!paused) return;
+        DebugLog.log("APP", "resume from menu");
         paused = false;
         startPlayTimer();
         menu.setVisibility(View.GONE);
@@ -862,7 +882,15 @@ public class PlayerActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
-                Log.d(TAG, "js: " + m.message() + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                String msg = m.message();
+                if (msg != null && msg.startsWith("MWDBG ")) {   // debug log: keys that reached the page, page errors
+                    DebugLog.log("PAGE", msg.substring(6));
+                    return true;
+                }
+                Log.d(TAG, "js: " + msg + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    DebugLog.log("JSERR", msg + " (" + m.sourceId() + ":" + m.lineNumber() + ")");
+                }
                 return true;
             }
 
@@ -883,7 +911,19 @@ public class PlayerActivity extends Activity {
             }
 
             @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                // the page's process crashed or was killed: close the player instead of taking the whole app down
+                String what = "WebView render process gone (" + (d.didCrash() ? "crashed" : "killed for memory") + ")";
+                Log.w(TAG, what);
+                DebugLog.writeCrash(what + " playing " + gameName, null);
+                Toast.makeText(PlayerActivity.this, getString(R.string.game_crashed), Toast.LENGTH_LONG).show();
+                finish();
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
+                DebugLog.log("APP", "page loaded " + url);
                 if (url != null && url.endsWith(BOOT)) return;
                 gameRunning = true;
                 startPlayTimer();
@@ -1147,7 +1187,7 @@ public class PlayerActivity extends Activity {
 
     private String inject(String html) {
         String k = gameKey;
-        String tag = "<script>window.__mwId='" + (k != null ? saveToken(k) : "") + "';" + JS_COMMON + SHIM + JS_PAUSE + JS_EXPORT + "</script>";
+        String tag = "<script>window.__mwId='" + (k != null ? saveToken(k) : "") + "';" + JS_COMMON + SHIM + JS_PAUSE + JS_EXPORT + (DebugLog.on() ? JS_DEBUG : "") + "</script>";
         Matcher m = HEAD.matcher(html);
         if (m.find()) return html.substring(0, m.end()) + tag + html.substring(m.end());
         return tag + html;
@@ -1178,6 +1218,14 @@ public class PlayerActivity extends Activity {
             + "ctxs.forEach(function(c){if(c.__mw){c.__mw=0;c.resume();}});"
             + "media.forEach(function(m){if(m.__mw){m.__mw=0;var p=m.play();if(p&&p.catch)p.catch(function(){});}});"
             + "var f=queue;queue=[];f.forEach(function(cb){raf(cb);});};})();";
+
+    /** Debug log: keys that reach the page (capture phase, before the game) and page errors. */
+    private static final String JS_DEBUG = "(function(){if(window.__mwdbg)return;window.__mwdbg=1;"
+            + "['keydown','keyup'].forEach(function(t){window.addEventListener(t,function(e){console.log('MWDBG '+t+' '+e.key+' code='+e.code"
+            + "+(e.repeat?' repeat':'')+' t='+Math.round(performance.now())+' @'+location.host);},true);});"
+            + "window.addEventListener('blur',function(){console.log('MWDBG window blur');});"
+            + "window.addEventListener('error',function(e){console.log('MWDBG error '+e.message+' '+(e.filename||'')+':'+(e.lineno||''));});"
+            + "window.addEventListener('unhandledrejection',function(e){console.log('MWDBG unhandled rejection '+(e.reason&&e.reason.message||e.reason));});})();";
 
     private static final String SHIM =
             "(function(){if(window.__miniweb)return;window.__miniweb=1;var N=window.MiniWebPad;if(!N)return;"
@@ -1494,6 +1542,7 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int c = e.getKeyCode();
+        DebugLog.key(e, paused ? "(menu)" : "");
         if (paused) {
             // menu open: the gamepad navigates the menu; B and Back resume the game
             if (c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_BUTTON_B || c == KeyEvent.KEYCODE_BUTTON_START) {
@@ -1542,6 +1591,14 @@ public class PlayerActivity extends Activity {
             if (key != null && e.getAction() != KeyEvent.ACTION_MULTIPLE) {
                 if (e.getRepeatCount() == 0) webKey(key, pressed, c);
             }
+            updateHud();
+            return true;
+        }
+        // a gamepad key the app does not know (KEYCODE_UNKNOWN, extra buttons) does not reach the game: it would arrive
+        // as an "Unidentified" key with no release guarantees. Volume keys still work.
+        if (hasGame() && (e.isFromSource(InputDevice.SOURCE_GAMEPAD) || e.isFromSource(InputDevice.SOURCE_JOYSTICK))
+                && c != KeyEvent.KEYCODE_VOLUME_UP && c != KeyEvent.KEYCODE_VOLUME_DOWN && c != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            DebugLog.log("DROP", KeyEvent.keyCodeToString(c) + " scan=" + e.getScanCode());
             return true;
         }
         return super.dispatchKeyEvent(e);
@@ -1554,6 +1611,7 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         int s = e.getSource();
+        if ((s & InputDevice.SOURCE_CLASS_JOYSTICK) != 0) DebugLog.motion(e);
         if (paused) return super.dispatchGenericMotionEvent(e);   // Android turns stick/HAT into arrows for the menu
         if (hasGame() && ((s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
                 || (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD)
@@ -1564,17 +1622,12 @@ public class PlayerActivity extends Activity {
             axes[3] = deadzone(e.getAxisValue(MotionEvent.AXIS_RZ));
             axisButtons[6] = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
             axisButtons[7] = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
-            float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X);
-            float hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-            axisButtons[12] = hy < -0.5f ? 1f : 0f;
-            axisButtons[13] = hy > 0.5f ? 1f : 0f;
-            axisButtons[14] = hx < -0.5f ? 1f : 0f;
-            axisButtons[15] = hx > 0.5f ? 1f : 0f;
-            // a D-pad that arrives as an axis (HAT) also becomes a key, through the profile
-            hatUp = hatKey(KeyEvent.KEYCODE_DPAD_UP, axisButtons[12] > 0, hatUp);
-            hatDown = hatKey(KeyEvent.KEYCODE_DPAD_DOWN, axisButtons[13] > 0, hatDown);
-            hatLeft = hatKey(KeyEvent.KEYCODE_DPAD_LEFT, axisButtons[14] > 0, hatLeft);
-            hatRight = hatKey(KeyEvent.KEYCODE_DPAD_RIGHT, axisButtons[15] > 0, hatRight);
+            // Android batches the samples of one frame: older ones are in the history. A quick D-pad tap can be
+            // entirely inside it, so each sample is applied in order (not only the last one)
+            for (int h = 0; h < e.getHistorySize(); h++) {
+                applyHat(e.getHistoricalAxisValue(MotionEvent.AXIS_HAT_X, h), e.getHistoricalAxisValue(MotionEvent.AXIS_HAT_Y, h));
+            }
+            applyHat(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
             if (cursorEnabled) {
                 boolean g = axisButtons[7] > 0.5f;   // analog R2
                 if (g != triggerClick) { triggerClick = g; click(g); }
@@ -1587,6 +1640,7 @@ public class PlayerActivity extends Activity {
                 gamepadConnected = true;
                 notifyGamepadConnected();
             }
+            updateHud();
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
@@ -1608,6 +1662,23 @@ public class PlayerActivity extends Activity {
 
     // ---------------------------------------------------------------- D-pad (HAT) → key
 
+    /** A D-pad that arrives as an axis (HAT): gamepad buttons 12-15 and, through the profile, keys. */
+    private void applyHat(float hx, float hy) {
+        axisButtons[12] = hy < -0.5f ? 1f : 0f;
+        axisButtons[13] = hy > 0.5f ? 1f : 0f;
+        axisButtons[14] = hx < -0.5f ? 1f : 0f;
+        axisButtons[15] = hx > 0.5f ? 1f : 0f;
+        // releases first, so a direct flip (left → right) never has both keys held for an instant
+        if (!(axisButtons[12] > 0)) hatUp = hatKey(KeyEvent.KEYCODE_DPAD_UP, false, hatUp);
+        if (!(axisButtons[13] > 0)) hatDown = hatKey(KeyEvent.KEYCODE_DPAD_DOWN, false, hatDown);
+        if (!(axisButtons[14] > 0)) hatLeft = hatKey(KeyEvent.KEYCODE_DPAD_LEFT, false, hatLeft);
+        if (!(axisButtons[15] > 0)) hatRight = hatKey(KeyEvent.KEYCODE_DPAD_RIGHT, false, hatRight);
+        hatUp = hatKey(KeyEvent.KEYCODE_DPAD_UP, axisButtons[12] > 0, hatUp);
+        hatDown = hatKey(KeyEvent.KEYCODE_DPAD_DOWN, axisButtons[13] > 0, hatDown);
+        hatLeft = hatKey(KeyEvent.KEYCODE_DPAD_LEFT, axisButtons[14] > 0, hatLeft);
+        hatRight = hatKey(KeyEvent.KEYCODE_DPAD_RIGHT, axisButtons[15] > 0, hatRight);
+    }
+
     private boolean hatKey(int dpad, boolean now, boolean before) {
         if (now == before) return before;
         Integer key;
@@ -1625,6 +1696,9 @@ public class PlayerActivity extends Activity {
      */
     private void webKey(int key, boolean pressed, int source) {
         java.util.Set<Integer> f = heldKeys.get(key);
+        if (DebugLog.on()) DebugLog.log("MAP", KeyEvent.keyCodeToString(key) + (pressed ? " press" : " release") + " from="
+                + (source >= 10000 ? "HAT:" + KeyEvent.keyCodeToString(source - 10000) : KeyEvent.keyCodeToString(source))
+                + " sources-before=" + (f == null ? "[]" : f.toString()));
         if (pressed) {
             if (f == null) heldKeys.put(key, f = new java.util.HashSet<>());
             boolean first = f.isEmpty();
@@ -1636,17 +1710,94 @@ public class PlayerActivity extends Activity {
         }
     }
 
+    private final Map<Integer, Long> keyDownTimes = new HashMap<>();
+
+    /**
+     * Injects a key into the page. It carries the physical key (Linux scan code, which Chromium turns into the DOM
+     * KeyboardEvent.code): Ruffle ignores a keyup whose physical key is not held, so keys without one all looked like
+     * the same "unknown" key and, after two overlapping presses, the second release was dropped and the key stayed
+     * held ("walks by itself").
+     */
     private void sendWebKey(int key, boolean pressed) {
+        int scan = scanCode(key);
+        DebugLog.log("WEB", KeyEvent.keyCodeToString(key) + (pressed ? " down" : " up") + " scan=" + scan);
         long t = android.os.SystemClock.uptimeMillis();
-        web.dispatchKeyEvent(new KeyEvent(t, t, pressed ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, key, 0, 0,
-                KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD));
+        Long down = pressed ? null : keyDownTimes.remove(key);
+        if (pressed) keyDownTimes.put(key, t);
+        web.dispatchKeyEvent(new KeyEvent(down != null ? down : t, t, pressed ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, key, 0, 0,
+                KeyCharacterMap.VIRTUAL_KEYBOARD, scan, 0, InputDevice.SOURCE_KEYBOARD));
+    }
+
+    /** Linux evdev scan code of a key (US layout), for the keys a profile can send; 0 if unknown. */
+    static int scanCode(int keyCode) {
+        if (keyCode >= KeyEvent.KEYCODE_A && keyCode <= KeyEvent.KEYCODE_Z) {
+            int[] letters = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
+            return letters[keyCode - KeyEvent.KEYCODE_A];
+        }
+        if (keyCode >= KeyEvent.KEYCODE_1 && keyCode <= KeyEvent.KEYCODE_9) return 2 + keyCode - KeyEvent.KEYCODE_1;
+        if (keyCode >= KeyEvent.KEYCODE_F1 && keyCode <= KeyEvent.KEYCODE_F10) return 59 + keyCode - KeyEvent.KEYCODE_F1;
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_0: return 11;
+            case KeyEvent.KEYCODE_DPAD_UP: return 103;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return 108;
+            case KeyEvent.KEYCODE_DPAD_LEFT: return 105;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return 106;
+            case KeyEvent.KEYCODE_SPACE: return 57;
+            case KeyEvent.KEYCODE_ENTER: return 28;
+            case KeyEvent.KEYCODE_ESCAPE: return 1;
+            case KeyEvent.KEYCODE_TAB: return 15;
+            case KeyEvent.KEYCODE_DEL: return 14;
+            case KeyEvent.KEYCODE_FORWARD_DEL: return 111;
+            case KeyEvent.KEYCODE_SHIFT_LEFT: return 42;
+            case KeyEvent.KEYCODE_SHIFT_RIGHT: return 54;
+            case KeyEvent.KEYCODE_CTRL_LEFT: return 29;
+            case KeyEvent.KEYCODE_CTRL_RIGHT: return 97;
+            case KeyEvent.KEYCODE_ALT_LEFT: return 56;
+            case KeyEvent.KEYCODE_ALT_RIGHT: return 100;
+            case KeyEvent.KEYCODE_F11: return 87;
+            case KeyEvent.KEYCODE_F12: return 88;
+            case KeyEvent.KEYCODE_MINUS: return 12;
+            case KeyEvent.KEYCODE_EQUALS: return 13;
+            case KeyEvent.KEYCODE_LEFT_BRACKET: return 26;
+            case KeyEvent.KEYCODE_RIGHT_BRACKET: return 27;
+            case KeyEvent.KEYCODE_SEMICOLON: return 39;
+            case KeyEvent.KEYCODE_APOSTROPHE: return 40;
+            case KeyEvent.KEYCODE_GRAVE: return 41;
+            case KeyEvent.KEYCODE_BACKSLASH: return 43;
+            case KeyEvent.KEYCODE_COMMA: return 51;
+            case KeyEvent.KEYCODE_PERIOD: return 52;
+            case KeyEvent.KEYCODE_SLASH: return 53;
+            case KeyEvent.KEYCODE_PAGE_UP: return 104;
+            case KeyEvent.KEYCODE_PAGE_DOWN: return 109;
+            case KeyEvent.KEYCODE_MOVE_HOME: return 102;
+            case KeyEvent.KEYCODE_MOVE_END: return 107;
+            case KeyEvent.KEYCODE_INSERT: return 110;
+            default: return 0;
+        }
     }
 
     /** Releases every held key (pause, focus loss): nothing keeps "walking by itself" afterwards. */
     private void releaseKeys() {
+        if (!heldKeys.isEmpty()) DebugLog.log("REL", "release all " + heldKeys.keySet());
         for (Integer key : new java.util.ArrayList<>(heldKeys.keySet())) sendWebKey(key, false);
         heldKeys.clear();
+        keyDownTimes.clear();
         hatUp = hatDown = hatLeft = hatRight = false;
+        updateHud();
+    }
+
+    private static final String[] BUTTON_NAMES = {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "SEL", "START", "L3", "R3",
+            "UP", "DOWN", "LEFT", "RIGHT", "MODE"};
+
+    /** Debug log on: shows what the app sees pressed and which keys the game has held, live. */
+    private void updateHud() {
+        if (hud == null) return;
+        StringBuilder s = new StringBuilder("pad:");
+        for (int i = 0; i < 17; i++) if (keyButtons[i] > 0.5f || axisButtons[i] > 0.5f) s.append(' ').append(BUTTON_NAMES[i]);
+        s.append(String.format(java.util.Locale.ROOT, "  L(%.1f,%.1f) R(%.1f,%.1f)", axes[0], axes[1], axes[2], axes[3]));
+        s.append("\ngame keys:");
+        for (Integer k : heldKeys.keySet()) s.append(' ').append(KeyEvent.keyCodeToString(k).replace("KEYCODE_", ""));
+        hud.setText(s);
     }
 
     // ---------------------------------------------------------------- stick cursor

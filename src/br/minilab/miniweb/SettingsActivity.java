@@ -181,6 +181,26 @@ public class SettingsActivity extends BaseActivity {
             startActivity(new Intent(this, SetupActivity.class));
             finishAffinity();
         }));
+        add(Ui.sectionView(this, getString(R.string.debug_log)));
+        DebugLog.init(this);
+        final android.widget.TextView state = Ui.textView(this, getString(DebugLog.on() ? R.string.on : R.string.off), 15, Ui.ACCENT);
+        add(Ui.row(this, getString(R.string.debug_log), getString(R.string.debug_log_desc), state, v -> {
+            DebugLog.setOn(this, !DebugLog.on());
+            state.setText(DebugLog.on() ? R.string.on : R.string.off);
+        }));
+        add(Ui.row(this, getString(R.string.debug_export), getString(R.string.debug_export_desc), null, v -> {
+            try {
+                java.io.File f = DebugLog.export(this);
+                Ui.dialog(this).setTitle(R.string.debug_log).setMessage(getString(R.string.debug_exported, f.getPath()))
+                        .setPositiveButton("OK", null).show();
+            } catch (Exception ex) {
+                android.widget.Toast.makeText(this, getString(R.string.error_generic, ex.getMessage()), android.widget.Toast.LENGTH_LONG).show();
+            }
+        }));
+        add(Ui.row(this, getString(R.string.debug_clear), null, null, v -> {
+            DebugLog.clear();
+            android.widget.Toast.makeText(this, R.string.debug_cleared, android.widget.Toast.LENGTH_SHORT).show();
+        }));
     }
 
     private void aboutPage() {

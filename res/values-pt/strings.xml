@@ -72,6 +72,13 @@
     <string name="data_default_short">Padrão (Android/data)</string>
     <string name="data_folder">Pasta de dados</string>
     <string name="data_folder_desc">Capas escolhidas, fotos da tela e, se quiser, os saves</string>
+    <string name="debug_clear">Limpar registro de depuração</string>
+    <string name="debug_cleared">Registro de depuração limpo.</string>
+    <string name="debug_export">Exportar registro de depuração</string>
+    <string name="debug_export_desc">Salva um .txt com o aparelho, os controles e o registro na pasta Download.</string>
+    <string name="debug_exported">Registro salvo: %1$s</string>
+    <string name="debug_log">Registro de depuração</string>
+    <string name="debug_log_desc">Grava as entradas do controle, as teclas enviadas ao jogo, erros da página e travamentos, e mostra um painel ao vivo no jogo. Ligue, reproduza o problema e exporte.</string>
     <string name="default_profile">Perfil padrão</string>
     <string name="delete">Apagar</string>
     <string name="delete_profile_q">Apagar o perfil?</string>
@@ -122,6 +129,7 @@
     <string name="free">Livre</string>
     <string name="from_game">Do jogo</string>
     <string name="from_game_default_on">Do jogo (padrão: ligado)</string>
+    <string name="game_crashed">O jogo parou (a página travou). O registro de depuração em Configurações → Avançado pode ajudar a descobrir o motivo.</string>
     <string name="game_file_not_found">Arquivo do jogo não encontrado.</string>
     <string name="game_folders">Pastas de jogos</string>
     <string name="game_name">Nome do jogo</string>

@@ -22,6 +22,7 @@ abstract class BaseActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        DebugLog.init(this);   // crash reports for every screen
         getWindow().setStatusBarColor(Ui.BACKGROUND);
         getWindow().setNavigationBarColor(Ui.BACKGROUND);
     }
