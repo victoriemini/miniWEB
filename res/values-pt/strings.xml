@@ -352,11 +352,10 @@
     <string name="update_allow_install">Para se atualizar, o miniWEB precisa da permissão de instalar apps. Libere na próxima tela, volte e toque em Atualizar de novo.</string>
     <string name="update_open_settings">Abrir configurações</string>
     <string name="pad_mode">Gamepad na tela</string>
-    <string name="pad_auto">Automático</string>
-    <string name="pad_always">Sempre</string>
-    <string name="pad_never">Nunca</string>
     <string name="input_gamepad">Controle: %1$s</string>
     <string name="input_gamepad_gone">Controle desconectado: %1$s</string>
     <string name="input_keyboard">Teclado e mouse</string>
     <string name="input_touch">Tela de toque: gamepad na tela</string>
+    <string name="pad_hide">Esconder o gamepad na tela com controle</string>
+    <string name="pad_hide_desc">Esconde o gamepad na tela enquanto houver controle, teclado ou mouse conectado</string>
 </resources>

@@ -45,9 +45,12 @@ final class Prefs {
         return base.createConfigurationContext(cfg);
     }
 
-    /** On-screen gamepad: "auto" (only when no physical gamepad, keyboard or mouse is connected), "always", "never". */
-    static String padMode(Context c) { return sp(c).getString("padTela", "auto"); }
-    static void setPadMode(Context c, String m) { sp(c).edit().putString("padTela", m).apply(); }
+    /** On-screen gamepad on or off (pause menu). 0.15.18 kept "padTela" = auto / always / never. */
+    static boolean padShow(Context c) { return sp(c).getBoolean("padMostrar", !"never".equals(sp(c).getString("padTela", ""))); }
+    static void setPadShow(Context c, boolean v) { sp(c).edit().putBoolean("padMostrar", v).apply(); }
+    /** Hide the on-screen gamepad while a gamepad, keyboard or mouse is connected (settings, as in AetherSX2). */
+    static boolean padHide(Context c) { return sp(c).getBoolean("padEsconder", !"always".equals(sp(c).getString("padTela", ""))); }
+    static void setPadHide(Context c, boolean v) { sp(c).edit().putBoolean("padEsconder", v).apply(); }
     static boolean confirmExit(Context c) { return sp(c).getBoolean("confirmExit", true); }
     static void setConfirmExit(Context c, boolean v) { sp(c).edit().putBoolean("confirmExit", v).apply(); }
     static boolean setupDone(Context c) { return sp(c).getBoolean("assistente", false); }

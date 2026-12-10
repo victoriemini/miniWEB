@@ -4,6 +4,13 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.19
+
+- Fight-O-Sphere: o gamepad na tela tem só o D-pad, o A e o B. O D-pad e o A fazem o mesmo que no controle físico; o B pula (igual a "para cima").
+- O patch de cada jogo agora pode ter o seu próprio gamepad na tela (quais botões aparecem, onde ficam e o que cada um faz), como os overlays por jogo do RetroArch.
+- Controles: nova opção "Esconder o gamepad na tela com controle" (ligada por padrão), como no AetherSX2. Desligada, o gamepad na tela aparece mesmo com controle, teclado ou mouse conectado.
+- Menu de pausa: "Gamepad na tela" agora é só Ligado/Desligado.
+
 ## 0.15.18
 
 - O app reconhece o controle conectado, como o RetroArch: ao abrir o jogo aparece "Controle: Retroid Pocket Controller" (o nome que o Android informa, com fabricante e produto). Ao conectar ou desconectar um controle durante o jogo, aparece um aviso.

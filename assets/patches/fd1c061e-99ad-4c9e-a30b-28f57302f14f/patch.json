@@ -20,6 +20,20 @@
   "keyboard": {"A": "Space", "B": "Space", "X": "", "Y": "", "START": "", "SELECT": "", "L1": "", "R1": "",
     "DPAD_UP": "ArrowUp", "DPAD_DOWN": "ArrowDown", "DPAD_LEFT": "ArrowLeft", "DPAD_RIGHT": "ArrowRight"},
   "turbo": {"X": "Space", "Y": "Space"},
+  "touchPad": {
+    "_doc": "On-screen gamepad of this game (Victor): D-pad, A as on the gamepad, B as Up (another way to jump).",
+    "send": {"B": "DPAD_UP"},
+    "landscape": {"area": "screen", "controls": [
+      {"type": "dpad", "anchor": "bl", "x": 0.21, "y": 0.23, "r": 0.16},
+      {"type": "button", "key": "A", "shape": "round", "anchor": "br", "x": 0.13, "y": 0.30, "r": 0.085},
+      {"type": "button", "key": "B", "shape": "round", "anchor": "br", "x": 0.31, "y": 0.17, "r": 0.085}
+    ]},
+    "portrait": {"area": "belowGame", "controls": [
+      {"type": "dpad", "anchor": "bl", "x": 0.25, "y": 0.40, "r": 0.19},
+      {"type": "button", "key": "A", "shape": "round", "anchor": "br", "x": 0.15, "y": 0.50, "r": 0.10},
+      {"type": "button", "key": "B", "shape": "round", "anchor": "br", "x": 0.37, "y": 0.32, "r": 0.10}
+    ]}
+  },
   "stickKeys": true,
   "l2Cursor": true,
   "cheats": [

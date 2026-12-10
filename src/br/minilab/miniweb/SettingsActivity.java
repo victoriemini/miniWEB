@@ -140,6 +140,12 @@ public class SettingsActivity extends BaseActivity {
         add(space());
         String pp = Controls.defaultProfile(this);
         add(Ui.row(this, getString(R.string.default_profile), pp.isEmpty() ? getString(R.string.profile_none_game_only) : pp, null, v -> chooseDefaultProfile()));
+        add(Ui.sectionView(this, getString(R.string.pad_mode)));
+        final android.widget.TextView ph = Ui.textView(this, getString(Prefs.padHide(this) ? R.string.on : R.string.off), 15, Ui.ACCENT);
+        add(Ui.row(this, getString(R.string.pad_hide), getString(R.string.pad_hide_desc), ph, v -> {
+            Prefs.setPadHide(this, !Prefs.padHide(this));
+            ph.setText(Prefs.padHide(this) ? R.string.on : R.string.off);
+        }));
         add(Ui.sectionView(this, getString(R.string.profiles)));
         for (final String n : Controls.profiles(this)) {
             add(Ui.row(this, n, getString(R.string.tap_to_edit), trashButton(v -> confirm(getString(R.string.delete_profile_q), n, () -> {

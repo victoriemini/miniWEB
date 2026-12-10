@@ -431,8 +431,7 @@ public class PlayerActivity extends Activity {
         });
         final Button[] padItem = new Button[1];
         padItem[0] = item(box, padModeLabel(), false, () -> {
-            String pm = Prefs.padMode(this);
-            Prefs.setPadMode(this, pm.equals("auto") ? "always" : pm.equals("always") ? "never" : "auto");
+            Prefs.setPadShow(this, !Prefs.padShow(this));
             padItem[0].setText(padModeLabel());
         });
         item(box, getString(R.string.use_screen_as_cover), false, this::useShotAsCover);
@@ -455,9 +454,7 @@ public class PlayerActivity extends Activity {
     }
 
     private String padModeLabel() {
-        String m = Prefs.padMode(this);
-        return getString(R.string.pad_mode) + ": " + getString(m.equals("always") ? R.string.pad_always
-                : m.equals("never") ? R.string.pad_never : R.string.pad_auto);
+        return getString(R.string.pad_mode) + ": " + getString(Prefs.padShow(this) ? R.string.on : R.string.off);
     }
 
     private Button item(LinearLayout box, String text, boolean primary, Runnable action) {
@@ -509,8 +506,7 @@ public class PlayerActivity extends Activity {
     /** The on-screen gamepad shows while a game runs (not over the pause menu or a notice). */
     private void updatePad() {
         if (pad == null) return;
-        String m = Prefs.padMode(this);
-        boolean wanted = m.equals("always") || (!m.equals("never") && input.mode.equals(InputDevices.TOUCH));
+        boolean wanted = Prefs.padShow(this) && (!Prefs.padHide(this) || input.mode.equals(InputDevices.TOUCH));
         boolean show = wanted && gameRunning && !paused && notice.getVisibility() != View.VISIBLE;
         if (!show) pad.releaseAll();
         pad.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -1124,6 +1120,7 @@ public class PlayerActivity extends Activity {
                 DebugLog.log("APP", "page loaded " + url);
                 if (url != null && url.endsWith(BOOT)) return;
                 gameRunning = true;
+                pad.setGame(pack != null ? pack.json.optJSONObject("touchPad") : null);   // the game's own layout
                 updatePad();
                 if (!inputAnnounced) announceInput();
                 notifyInputMode();

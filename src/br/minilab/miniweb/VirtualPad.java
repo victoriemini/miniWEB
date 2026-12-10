@@ -28,6 +28,9 @@ import java.util.Set;
  * RetroArch overlays: relative positions, a touch area separate from the drawing, a D-pad read by the finger's angle
  * (8 directions, diagonals press two keys) and a pressed control whose touch area grows while held.
  *
+ * A game's patch can bring its own layout (patch.json "touchPad": "landscape" / "portrait" in the same format, and
+ * "send": {"B": "DPAD_UP"} to make a button act as another one), as RetroArch overlays per game.
+ *
  * Each touch becomes the key code a physical gamepad sends (KEYCODE_BUTTON_A, KEYCODE_DPAD_UP...): the player handles
  * it like the real gamepad (per-game mapping, patches, menus). Multi-touch: every finger is tracked on its own; a key
  * is released only when no finger holds it; a finger that starts on the D-pad keeps steering it if it slides off. A
@@ -61,13 +64,16 @@ final class VirtualPad extends View {
 
     private final Listener listener;
     private final float density;
-    private JSONObject layout;
+    private JSONObject layout;       // assets/pad/default.json
+    private JSONObject game;         // the game patch's "touchPad", or null
+    private final Map<Integer, Integer> send = new HashMap<>();   // button -> key code it sends instead
     private float opacity = 0.55f, hitScale = 1.15f, holdScale = 1.3f;
     private final List<Control> controls = new ArrayList<>();
     private float topInsetDp;
     private final Map<Integer, Control> fingerOwner = new HashMap<>();   // pointer id -> control it started on (D-pad)
     private final Map<Integer, Set<Integer>> fingers = new HashMap<>();  // pointer id -> keys it holds
-    private final Map<Integer, Integer> held = new HashMap<>();          // key -> fingers on it
+    private final Map<Integer, Integer> held = new HashMap<>();          // control key -> fingers on it (drawing)
+    private final Map<Integer, Integer> sent = new HashMap<>();          // key code sent -> controls holding it
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -90,6 +96,24 @@ final class VirtualPad extends View {
         } catch (Exception e) {
             Log.w(TAG, "pad: layout not loaded", e);
         }
+    }
+
+    /** The game patch's layout ("touchPad" of patch.json), or null for the default one. */
+    void setGame(JSONObject touchPad) {
+        if (touchPad == game) return;
+        releaseAll();
+        game = touchPad;
+        send.clear();
+        JSONObject m = touchPad != null ? touchPad.optJSONObject("send") : null;
+        if (m != null) {
+            for (java.util.Iterator<String> it = m.keys(); it.hasNext(); ) {
+                String k = it.next();
+                int from = keyCode(k), to = keyCode(m.optString(k));
+                if (from > 0 && to > 0) send.put(from, to);
+            }
+        }
+        build(getWidth(), getHeight());
+        invalidate();
     }
 
     /** Camera cutout at the top, in dp: the portrait game square starts below it (same rule as patch.js). */
@@ -121,21 +145,27 @@ final class VirtualPad extends View {
             case "SELECT": return KeyEvent.KEYCODE_BUTTON_SELECT;
             case "START": return KeyEvent.KEYCODE_BUTTON_START;
             case "MENU": return MENU;
+            case "DPAD_UP": return KeyEvent.KEYCODE_DPAD_UP;
+            case "DPAD_DOWN": return KeyEvent.KEYCODE_DPAD_DOWN;
+            case "DPAD_LEFT": return KeyEvent.KEYCODE_DPAD_LEFT;
+            case "DPAD_RIGHT": return KeyEvent.KEYCODE_DPAD_RIGHT;
             default: return 0;
         }
     }
 
     private void build(int w, int h) {
         controls.clear();
-        if (layout == null || w == 0 || h == 0) return;
-        JSONObject l = layout.optJSONObject(h > w ? "portrait" : "landscape");
+        JSONObject src = game != null && (game.has("landscape") || game.has("portrait")) ? game : layout;
+        if (src == null || w == 0 || h == 0) return;
+        JSONObject l = src.optJSONObject(h > w ? "portrait" : "landscape");
+        if (l == null) l = src.optJSONObject("landscape");
         RectF area = new RectF(0, 0, w, h);
         if (l != null && "belowGame".equals(l.optString("area"))) {
             // portrait game: 1:1 square at the top, from max(cutout + 8 dp, 4% of the height) (patch.js fit())
             float top = Math.min(h - w, Math.max(topInsetDp * density + 8 * density, h * 0.04f));
             area.set(0, top + w, w, h);
             if (area.height() < Math.min(w, h) * 0.45f) {   // too little room under the game: controls over it
-                l = layout.optJSONObject("landscape");
+                l = src.optJSONObject("landscape");
                 area.set(0, 0, w, h);
             }
         }
@@ -335,8 +365,12 @@ final class VirtualPad extends View {
         held.put(key, n);
         if (d > 0 && n == 1) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         if (key == MENU) return;   // acts on release (onPadMenu)
-        if (d > 0 && n == 1) listener.onPadKey(key, true);
-        else if (d < 0 && n == 0) listener.onPadKey(key, false);
+        // two controls can send the same key (B as Up): down on the first, up only when the last one lets go
+        int out = send.containsKey(key) ? send.get(key) : key;
+        int m = Math.max(0, (sent.containsKey(out) ? sent.get(out) : 0) + d);
+        sent.put(out, m);
+        if (d > 0 && m == 1) listener.onPadKey(out, true);
+        else if (d < 0 && m == 0) listener.onPadKey(out, false);
     }
 
     /** Lifts every finger (pad hidden, menu opened, rotation): no key stays held in the game. */

@@ -352,11 +352,10 @@
     <string name="update_allow_install">To update itself, miniWEB needs permission to install apps. Allow it in the next screen, come back and tap Update again.</string>
     <string name="update_open_settings">Open settings</string>
     <string name="pad_mode">On-screen gamepad</string>
-    <string name="pad_auto">Automatic</string>
-    <string name="pad_always">Always</string>
-    <string name="pad_never">Never</string>
     <string name="input_gamepad">Controller: %1$s</string>
     <string name="input_gamepad_gone">Controller disconnected: %1$s</string>
     <string name="input_keyboard">Keyboard and mouse</string>
     <string name="input_touch">Touch screen: on-screen gamepad</string>
+    <string name="pad_hide">Hide on-screen gamepad with a controller</string>
+    <string name="pad_hide_desc">Hides the on-screen gamepad while a gamepad, keyboard or mouse is connected</string>
 </resources>
