@@ -5,6 +5,10 @@
   placed, so they cover any stage size;
 - "hang": characters (chains and the title plate) that get the instance name "mwHang_<original y>" wherever they are
   placed, except inside the sprites listed in "hangSkip";
+- "fill": sprite ids (comma-separated) -> {top, bottom, left, right} colours: a shape at depth 1 (behind the screen's
+  background; the sprite's layers move one depth up if needed) fills everything outside the 600x400 frame with the
+  colour of that edge;
+- "shift": sprite id -> {chars, dy}: those placements are named mwHang_<y + dy> (a board that hangs on its own chains);
 - "titles": sprites holding a title text that sits on the plate; the text inside gets the name "mwHang_<y>", unless it
   already has a name the game looks up ("txtTitle"), which the hook handles by name.
 
@@ -128,6 +132,31 @@ def inner_tags(body):
     return out
 
 
+def rect_shape(cid, rects):
+    """DefineShape with one solid fill per rectangle: rects = [(x0, y0, x1, y1, 'rrggbb')] in pixels."""
+    tw = lambda v: int(round(v * 20))
+    xs = [tw(v) for r in rects for v in (r[0], r[2])]; ys = [tw(v) for r in rects for v in (r[1], r[3])]
+    w = BitWriter(); n = sbits(min(xs), max(xs), min(ys), max(ys)); w.u(n, 5)
+    for v in (min(xs), max(xs), min(ys), max(ys)): w.u(v & ((1 << n) - 1), n)
+    out = struct.pack('<H', cid) + w.bytes()
+    out += bytes([len(rects)]) + b''.join(b'\0' + bytes.fromhex(r[4]) for r in rects) + b'\0'
+    fb = max(1, len(rects).bit_length())
+    w = BitWriter(); w.u(fb, 4); w.u(0, 4)
+    for i, r in enumerate(rects):
+        x0, y0, x1, y1 = tw(r[0]), tw(r[1]), tw(r[2]), tw(r[3])
+        mb = sbits(x0, y0)
+        w.u(0, 1); w.u(0b00101, 5)            # style change: moveTo + fillStyle1
+        w.u(mb, 5); w.u(x0 & ((1 << mb) - 1), mb); w.u(y0 & ((1 << mb) - 1), mb)
+        w.u(i + 1, fb)
+        for dx, dy in ((x1 - x0, 0), (0, y1 - y0), (x0 - x1, 0), (0, y0 - y1)):   # clockwise on screen
+            total = dx or dy
+            while total:   # an edge's delta has at most 17 bits (NumBits is 4 bits + 2): split long edges
+                v = max(-30000, min(30000, total)); total -= v; nb = max(2, sbits(v))
+                w.u(1, 1); w.u(1, 1); w.u(nb - 2, 4); w.u(0, 1); w.u(1 if dy else 0, 1); w.u(v & ((1 << nb) - 1), nb)
+    w.u(0, 6)                                 # end of shape
+    return tag(2, out + w.bytes())
+
+
 def raw_tags(d, o):
     while o < len(d):
         cl = struct.unpack_from('<H', d, o)[0]; c, l, h = cl >> 6, cl & 0x3f, 2
@@ -145,10 +174,15 @@ def hang_name(y_twips):
 def main(src, dst, spec_path):
     spec = json.load(open(spec_path))
     cover = {int(k): v for k, v in spec.get('cover', {}).items()}
+    fills = {}
+    for ids, f in spec.get('fill', {}).items():
+        for i in ids.split(','): fills[int(i)] = f
+    shifts = {int(k): v for k, v in spec.get('shift', {}).items()}
     hang = set(spec.get('hang', [])); skip = set(spec.get('hangSkip', [])); titles = set(spec.get('titles', []))
     d = swf.load(src); hd, o = swf.header(d)
     tags = list(raw_tags(d, o))
     out = bytearray(d[:o]); log = []
+    next_id = 1 + max(struct.unpack_from('<H', b)[0] for c, b, r in tags if c in (2, 22, 32, 83, 39, 37, 11, 33, 6, 21, 35, 20, 36, 90, 34, 7, 46, 84, 10, 48, 75, 14, 87, 60))
     for code, body, rawtag in tags:
         if code != 39:
             out += rawtag; continue
@@ -162,6 +196,8 @@ def main(src, dst, spec_path):
                     pl.matrix = dict(pl.matrix, sx=pl.matrix['sx'] * k, sy=pl.matrix['sy'] * k,
                                      tx=pl.matrix['tx'] + tx * 20, ty=pl.matrix['ty'] + ty * 20)
                     log.append('#%d: cover #%d x%g' % (cid, pl.char, k)); c, b = pl.encode()
+                elif cid in shifts and pl.char in shifts[cid]['chars'] and pl.name is None and pl.matrix is not None:
+                    pl.name = hang_name(pl.matrix['ty'] + shifts[cid]['dy'] * 20); log.append('#%d: #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
                 elif pl.char in hang and cid not in skip and pl.name is None and pl.matrix is not None:
                     pl.name = hang_name(pl.matrix['ty']); log.append('#%d: #%d -> %s' % (cid, pl.char, pl.name)); c, b = pl.encode()
                 elif cid in titles and pl.char is not None:
@@ -173,10 +209,30 @@ def main(src, dst, spec_path):
                         log.append('#%d: title #%d keeps its name %s' % (cid, pl.char, pl.name))
             if (c, b) not in inner_tags(body): changed = True
             new_inner.append((c, b))
+        pre = b''
+        if cid in fills:
+            # flat colours behind the screen's background, out to any stage size (depth 1 must be free)
+            f = fills[cid]; m = spec.get('fillOverlap', 20); B = 2000
+            if any(Place(c, b).depth == 1 for c, b in new_inner if c in (26, 70)):
+                # depth 1 is taken: move every layer of this one-frame sprite one depth up
+                assert fc == 1, cid
+                moved = []
+                for c, b in new_inner:
+                    if c in (26, 70):
+                        pl = Place(c, b); pl.depth += 1; c, b = pl.encode()
+                    elif c == 28:
+                        b = struct.pack('<H', struct.unpack_from('<H', b)[0] + 1) + b[2:]
+                    moved.append((c, b))
+                new_inner = moved
+            rects = [(-B, -B, 600 + B, m, f['top']), (-B, 400 - m, 600 + B, 400 + B, f['bottom']),
+                     (-B, m, m, 400 - m, f['left']), (600 - m, m, 600 + B, 400 - m, f['right'])]
+            sid = next_id; next_id += 1; pre = rect_shape(sid, rects)
+            new_inner.insert(0, (26, bytes([0x02]) + struct.pack('<HH', 1, sid)))
+            changed = True; log.append('#%d: fill #%d %s' % (cid, sid, ' '.join(f[k] for k in ('top', 'bottom', 'left', 'right'))))
         if not changed:
             out += rawtag; continue
         nb = struct.pack('<HH', cid, fc) + b''.join(tag(c, b) for c, b in new_inner)
-        out += tag(39, nb)
+        out += pre + tag(39, nb)
     out[4:8] = struct.pack('<I', len(out))
     open(dst, 'wb').write(b'CWS' + bytes(out[3:8]) + zlib.compress(bytes(out[8:]), 9))
     print('\n'.join(log)); print('%d edits' % len(log))

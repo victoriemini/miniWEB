@@ -1,8 +1,74 @@
 {
-  "file": "main.swf",
-  "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win)",
-  "cover": {"218": [10, -2700, -1800], "222": [10, -2700, -1800], "327": [10, -2700, -1800]},
-  "hang": [50, 52, 54],
-  "hangSkip": [355, 356],
-  "titles": [352, 325, 62, 213, 191, 152]
+ "file": "main.swf",
+ "note": "cover: [scale, dx, dy] for the translucent black 600x400 rectangles of the in-game menu (pause, how to play, quit); hang: chains #50, title plate #52, ornament #54; hangSkip: the quit dialog board, which hangs on its own; titles: text on the plate (menu, how to play, level selection, level intro/win, lose, final win); fill: colours of each background's edges, measured on the Retroid (title #467, story #427, level selection #55, and #138, the red cave shared by level intro, win, lose and final); shift: the quit board (#355), its centre chain and skull move up by the same rule, 4.75 px more so its side chains reach the top",
+ "cover": {
+  "218": [
+   10,
+   -2700,
+   -1800
+  ],
+  "222": [
+   10,
+   -2700,
+   -1800
+  ],
+  "327": [
+   10,
+   -2700,
+   -1800
+  ]
+ },
+ "hang": [
+  50,
+  52,
+  54
+ ],
+ "hangSkip": [
+  355,
+  356
+ ],
+ "titles": [
+  352,
+  325,
+  62,
+  213,
+  191,
+  152
+ ],
+ "fill": {
+  "467": {
+   "top": "581c10",
+   "bottom": "a00024",
+   "left": "380014",
+   "right": "340410"
+  },
+  "55": {
+   "top": "400810",
+   "bottom": "780c1c",
+   "left": "7c2820",
+   "right": "640818"
+  },
+  "387,477,478,168,198,147": {
+   "top": "38040f",
+   "bottom": "8c1020",
+   "left": "8c1020",
+   "right": "8c1020"
+  },
+  "427": {
+   "top": "580810",
+   "bottom": "180008",
+   "left": "180008",
+   "right": "180008"
+  }
+ },
+ "shift": {
+  "356": {
+   "chars": [
+    355,
+    50,
+    54
+   ],
+   "dy": -4.75
+  }
+ }
 }

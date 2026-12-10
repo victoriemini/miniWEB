@@ -4,6 +4,11 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.7
+
+- Fight-O-Sphere em telas mais altas ou mais largas que o jogo: as faixas pretas em volta do título, da história, da seleção de fase, da introdução das fases, da vitória, da derrota e do final passam a ser preenchidas com a cor da borda de cada fundo.
+- O quadro da tela de sair sobe até as correntes laterais tocarem a borda de cima.
+
 ## 0.15.6
 
 - Fight-O-Sphere em tela cheia: o fundo escuro dos menus (pausa, How to play, sair) cobre a tela inteira, e as placas com correntes (Menu, How to play, seleção de fase, Level, vitória, Try again, final) ficam penduradas na borda de cima, como o HUD.
