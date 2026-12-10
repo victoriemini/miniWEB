@@ -1,0 +1,104 @@
+# Ferramentas e formatos
+
+Tudo em `tools/flash/` do repositório miniWEB (Python 3 puro, sem dependências). Rode com `python3 -I` quando ler arquivos baixados.
+
+## Inspeção
+
+| Ferramenta | Uso | Para quê |
+|---|---|---|
+| `swf.py` | `swf.py f.swf summary\|strings\|classes\|dis <regex>` | tags, classes AS3, constantes, desmontagem do bytecode. O ponto de partida em qualquer SWF com código |
+| `sprites.py` | `sprites.py f.swf <regex>` | árvore de sprites dos símbolos exportados: profundidade, personagem, limites e matriz de cada camada. Mostra quais camadas são cenário, botão, texto |
+| `isolate.py` | `isolate.py in.swf out.swf <sprite> [escala] [drop\|keep:prof] [pad]` | SWF só com um símbolo, para renderizar no Ruffle e exportar PNG com alfa (logos, fundos) |
+| `svg.py` | `svg.py in.swf out.svg <sprite> [drop\|keep:prof] [pad]` | o mesmo símbolo em SVG (vetores, degradês, bitmaps; filtros aproximados). Também traz `Bits`, `Doc.fillstyles` e `Doc.linestyles`, reaproveitados por outras ferramentas |
+
+Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/miniweb/arte/`), nunca para o repositório público.
+
+## Edição
+
+| Ferramenta | Uso | Para quê |
+|---|---|---|
+| `patch.py` | `patch.py in.swf out.swf hooks.json` | injeta código no início de métodos AS3 (ver "hooks.json"). Imprime cada método atingido e o total |
+| `hang.py` | `hang.py in.swf out.swf spec.json` | edita a lista de exibição para telas responsivas (ver "hang.json") |
+| `grow.py` | `grow.py in.swf out.swf <shape>:x0,y0,x1,y1 ...` | aumenta a geometria de formas de fundo para uma caixa maior sem escalar os preenchimentos: os pontos do padrão continuam do mesmo tamanho e uma faixa diagonal continua com a mesma inclinação. Só arestas retas, DefineShape 1 a 3, com estilos novos no meio |
+| `keysprite.py` | específico do Fight-O-Sphere | troca a tecla de espaço desenhada por uma tecla quadrada com a letra do botão. Modelo para trocar ícones de teclado por botões do controle |
+| `swfdiff.py` | `swfdiff.py original.swf modificado.swf saida.swfpatch` | gera o patch por tags que o app aplica ao servir o jogo (o arquivo do jogo nunca muda). O patch guarda o SHA-1 do original: só aplica sobre exatamente aquele arquivo |
+
+## Pacote do jogo no app: `assets/patches/<id do Flashpoint>/`
+
+`patch.json` (lido por `GamePatch.java`):
+
+```json
+{
+  "name": {"pt": "...", "en": "..."},
+  "options": [{"id": "responsive", "label": {"pt": "...", "en": "..."}, "default": true}],
+  "script": "patch.js",
+  "files": [
+    {"path": "Jogo.swf", "swfpatch": "Jogo.swfpatch"},
+    {"path": "preload.swf", "swfpatch": "preload.swfpatch", "option": "responsive"},
+    {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey"},
+    {"path": "GUI_structure.xml", "option": "responsive", "replace": {"texto": "novo texto"}}
+  ],
+  "keyboard": {"A": "Space", "DPAD_UP": "ArrowUp"},
+  "turbo": {"X": "Space"},
+  "stickKeys": true,
+  "l2Cursor": true,
+  "cheats": [{"type": "toggle|action", "call": "mwInvul", "scene": "game", "label": {"pt": "...", "en": "..."}}]
+}
+```
+
+- `files`: cada arquivo servido pode receber um `.swfpatch` ou trocas de texto (`replace`). `option` liga a entrada a uma opção das configurações do jogo. `needs`: `space` (o perfil tem um botão no Espaço) ou `spaceKey` (e o rótulo dele cabe numa tecla, até 2 letras).
+- Vários `.swfpatch` para o mesmo arquivo são **encadeados**: cada um tem de ser gerado a partir do resultado do anterior (o SHA-1 confere). Ex.: `main-keys-hang.swfpatch` sai de mainK → mainKH, não do original. Se o SHA não bate, o app pula o patch em silêncio.
+- `keyboard` é o perfil de controle do pacote; `turbo` repete a tecla enquanto o botão está pressionado; `stickKeys` faz o analógico esquerdo mandar setas; `l2Cursor`: L2 segurado + D-pad move o cursor sem navegar.
+- `cheats` aparecem no menu de pausa do miniWEB e chamam callbacks injetados no jogo (`scene`: só ativos naquela cena).
+- `script` (`patch.js`) roda na página do Flash. Opções chegam em `window.__mwPatchOpts`; a ponte do app é `window.MiniWebPad` (`scene`, `cursorAt`, `cursorHand`, `safeTop`, toque real).
+
+## `hooks.json` (patch.py)
+
+Lista de ganchos; `class` é regex sobre o nome completo da classe, `method` é regex que precisa casar o nome inteiro (`<init>` = construtor, `static nome`).
+
+- Evento para a página: `{"class": "\\.GameEngine$", "method": "show\\w+|launchLevel", "event": "{m}", "args": ["$1", "campo"]}`. Chama `ExternalInterface.call("__mwEvent", evento, args...)`. `{m}` = método, `{c}` = classe; `$1` = 1º argumento do método, nome simples = propriedade de `this`.
+- Callbacks (JS chama o jogo): `{"class": ..., "method": "showTC", "callbacks": {"mwWin": "onCheatWin"}}` registra `ExternalInterface.addCallback` para métodos da própria classe (privados também).
+- Código: `{"class": ..., "method": ..., "code": [...], "locals": 10, "patch": "responsive", "note": "..."}`. Mini assembler AVM2:
+  - sem operando: `getlocal0`, `getlocal1`, `dup`, `pop`, `swap`, `add`, `subtract`, `multiply`, `divide`, `negate`, `not`, `pushtrue`, `pushfalse`, `pushnull`, `convert_d`, `convert_s`, `istypelate`, `greaterthan`, `greaterequals`, `lessthan`, `returnvalue`, `returnvoid`, `oplabel`;
+  - nome: `["getproperty", "x"]`, `["setproperty", "x"]`, `["getlex", "flash.display::Stage"]`, `["findpropstrict", ...]`;
+  - nome + nº de argumentos: `["callproperty", "f", 1]`, `["callpropvoid", "f", 0]`, `["constructprop", "flash.events::Event", 1]`;
+  - valores: `["pushbyte", -2]`, `["pushshort", 400]`, `["pushstring", "noScale"]`, `["newarray", 0]`, `["getlocal", 4]`, `["setlocal", 4]`;
+  - desvios: `["iffalse", "L"]`, `iftrue`, `jump`, `iflt`, `ifgt`, `ifne`, e o alvo `["label", "L"]`.
+  - `"@nome"` = membro da própria classe pelo multiname do traço (obrigatório para slots privados/protegidos, ex.: `@assetId`, `@stage`).
+  - O código entra depois de `getlocal0; pushscope`. Termine sem deixar nada na pilha (ou com `returnvoid` se for substituir o método).
+- O campo `patch` só documenta a qual opção o gancho pertence; o arquivo inteiro vira um `.swfpatch`.
+
+## `hang.json` (hang.py)
+
+Especificação por SWF de telas (o docstring de `hang.py` é a referência completa). Chaves usadas no Fight-O-Sphere:
+
+| Chave | O que faz |
+|---|---|
+| `cover` | personagens (retângulo preto translúcido de menu, transições) ampliados onde forem colocados, para cobrir qualquer palco |
+| `hang`, `hangSkip`, `titles`, `drop` | peças penduradas (correntes, placa, títulos) recebem o nome `mwHang_<y>_<drop>`; o gancho as põe em `y + (400 − H)/2 + drop·t` |
+| `hangLayers` | camadas que acompanham a placa (banners, medalhões, fundo de caverna) |
+| `shift` | placementos com deslocamento próprio (`dy`) |
+| `fill` | forma na profundidade 1 com a cor de cada borda (reserva atrás da arte) |
+| `fit` | camadas de cenário (escala 1) nomeadas `mwFit_<x>_<y>`; o gancho as escala por `max(W/600, H/400)` em volta do centro |
+| `blur` | cópia desfocada e ampliada da arte atrás da tela (o Ruffle às vezes ignora o desfoque) |
+| `patch` | retângulos lisos para tapar buracos da arte que um botão movido cobria |
+
+O gancho de runtime (em `GUIContainer.added`, no hooks) lê esses nomes e uma tabela `<assetId>.<nome>=X,Y,dx,dy,hang` para botões que o jogo procura por nome (não podem ser renomeados).
+
+## Bancada (scripts/ desta skill)
+
+- `mkbench.sh jogo.zip pasta`: extrai o jogo, copia o Ruffle do app e o `index.html` da bancada.
+- Servir: `python3 -I -m http.server 8765 --bind 127.0.0.1 --directory <pasta>/bench` (em segundo plano).
+- Abrir no navegador do Claude: `http://127.0.0.1:8765/index.html?swf=<swf>&mw=600&r=<n>` (`r` muda a cada carga para fugir do cache; `h` = altura do palco, padrão 400; `mw` = largura mínima).
+- A página expõe `__mw.events` (eventos dos ganchos com o tempo), `__key(code, down)`, `__tap(code)`, `__click(x, y)`, `__sleep(ms)`. Som forçado a 0.
+- Para usar o `patch.js` do jogo: copie-o como `patchjs.js` e carregue um `flow.js` (exemplo em `bench/flow.fight-o-sphere.js`) com `await (0,eval)('(async()=>{'+await (await fetch('flow.js')).text()+'})()')`. Injetado depois do primeiro evento de tela, o `patch.js` fica na cena "boot": clique por coordenada.
+- Cada chamada de JavaScript da ferramenta tem limite de ~45 s: divida esperas longas. Esconda o registro com `document.getElementById('log').style.display='none'` antes de capturas.
+- O painel do navegador precisa estar visível (oculto, a página congela). Fim do teste: viewport `desktop` e fechar a aba.
+- Sem o `patch.js`, a bancada mostra o palco inteiro em qualquer formato (sem o limite de 16:9 nem o quadrado 1:1 do app). Para conferir como o app faz, use o emulador (`aspect-test.sh`) ou o aparelho.
+
+## Aparelho e emulador
+
+- `source scripts/device.sh` (com `GAME=<id>`): `start`, `key BUTTON_A`, `raw nome`, `shot nome`, `grid saida.png a.png b.png ...`.
+- Build de teste: `./build.sh build-debug` e `ad install -r build-debug/miniWEB.apk`. O jogo precisa estar baixado no aparelho pela aba Flashpoint do app.
+- `aspect-test.sh <saída>` grava vídeo do emulador em 6 formatos (21:9 a retrato 20:9) e salva quadros e o brilho por quadro.
+- Depurar a página no aparelho (DevTools/CDP) só com build temporária com `WebView.setWebContentsDebuggingEnabled(true)` marcada `// MWTMPDEBUG`. Nunca em release.

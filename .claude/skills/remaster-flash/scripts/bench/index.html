@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>bench</title>
+<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}ruffle-player{display:block;width:100vw;height:100vh}
+#log{position:fixed;left:0;top:0;color:#0f0;font:12px monospace;z-index:9;background:rgba(0,0,0,.6);pointer-events:none;white-space:pre}</style>
+<script>window.__mw={events:[],pos:null};window.__mwEvent=function(e){var a=[].slice.call(arguments,1);
+if(e==='pos'){__mw.pos=a;}else{__mw.events.push([Math.round(performance.now()),e].concat(a));}
+document.getElementById('log').textContent=__mw.events.slice(-8).map(function(x){return x.join(' ')}).join('\n')+(__mw.pos?'\npos '+__mw.pos.map(function(v){return typeof v=='number'?v.toFixed(1):v}).join(' '):'');};
+window.RufflePlayer={config:{publicPath:'ruffle/',autoplay:'on',unmuteOverlay:'hidden',splashScreen:false,letterbox:'on',contextMenu:'off',
+allowScriptAccess:true,logLevel:'warn',quality:'high',backgroundColor:'#000000'}};</script>
+<script src="ruffle/ruffle.js"></script></head><body><div id="log"></div><script>
+var p=window.RufflePlayer.newest().createPlayer();document.body.appendChild(p);window.__p=p;
+window.__fit=function(){var H=+(new URLSearchParams(location.search).get('h')||400),MW=+(new URLSearchParams(location.search).get('mw')||0),s=innerHeight/H,W=Math.round(innerWidth/s);if(MW&&W<MW){W=MW;s=innerWidth/W;H=Math.round(innerHeight/s);}p.style.cssText='position:fixed;left:0;top:0;width:'+W+'px;height:'+H+'px;transform:scale('+s+');transform-origin:0 0';return [W,H,s];};__fit();
+p.volume=0;setInterval(function(){p.volume=0;if(window.__p)__p.volume=0},200);p.ruffle().load({url:new URLSearchParams(location.search).get('swf'),allowScriptAccess:true});
+</script>
+<script>
+window.__sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+window.__wait=async function(ev,t){t=t||30000;var n=__mw.events.length,st=Date.now();while(Date.now()-st<t){for(var i=0;i<__mw.events.length;i++){if(__mw.events[i][1]===ev&&(i>=n-1||true)&&__mw.events[i]._seen!==1){}} if(__mw.events.slice(n-1>0?0:0).some(function(e){return e[1]===ev&&e[0]>=st-50}))return true;await __sleep(100);}return false;};
+var KC={Space:[' ',32],ArrowLeft:['ArrowLeft',37],ArrowRight:['ArrowRight',39],ArrowUp:['ArrowUp',38],ArrowDown:['ArrowDown',40],Enter:['Enter',13],Escape:['Escape',27],KeyM:['m',77],KeyP:['p',80]};
+window.__key=function(code,down){var k=KC[code];var e=new KeyboardEvent(down?'keydown':'keyup',{key:k[0],code:code,keyCode:k[1],which:k[1],bubbles:true,cancelable:true});(document.activeElement||document.body).dispatchEvent(e);};
+window.__tap=async function(code,ms){__key(code,true);await __sleep(ms||80);__key(code,false);};
+window.__click=function(cx,cy){var c=document.querySelector('ruffle-player');var t=c.shadowRoot?c.shadowRoot.querySelector('canvas'):null;t=t||c;['pointermove','pointerdown','pointerup'].forEach(function(ty){t.dispatchEvent(new PointerEvent(ty,{clientX:cx,clientY:cy,bubbles:true,composed:true,pointerId:1,pointerType:'mouse',isPrimary:true,button:0,buttons:ty==='pointerdown'?1:0}));});return !!t;};
+</script></body></html>

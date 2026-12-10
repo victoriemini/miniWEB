@@ -1,0 +1,71 @@
+---
+name: remaster-flash
+description: Remaster de jogos Flash do Flashpoint no miniWEB, feito por patches que o app aplica ao servir o jogo (o arquivo original nunca muda). Tela responsiva de 16:9 a 1:1 sem faixas, menus pelo controle com hover, instruções com os botões do controle, trapaças, save que grava, tela de carregamento em tela cheia. Use ao analisar, modificar ou testar um jogo Flash para o miniWEB, ao criar ou mudar um pacote em assets/patches/<id>/, ao mexer em tools/flash/, ou quando o Victor pedir o remaster de um jogo.
+---
+
+# Remaster de jogos Flash (miniWEB)
+
+Primeiro remaster completo: **Fight-O-Sphere** (Flashpoint `fd1c061e-99ad-4c9e-a30b-28f57302f14f`, miniWEB 0.15.0 a 0.15.15). Ele é o exemplo de referência para tudo abaixo: `assets/patches/fd1c061e-99ad-4c9e-a30b-28f57302f14f/` e `tools/flash/fight-o-sphere.*.json`. O histórico com cada decisão está no vault: `WORK/miniLAB/miniweb/analise-fight-o-sphere.md`.
+
+Leia antes de começar:
+- `references/ferramentas.md`: ferramentas de `tools/flash/`, formato de `patch.json`, `hooks.json` e `hang.json`, bancada e aparelho.
+- `references/armadilhas.md`: o que já quebrou e como contornar. **Obrigatório.**
+- `references/motor-yamago.md`: se o jogo for da Cartoon Network/Yamago (pacotes `net.yamago.*`).
+
+## Papéis
+
+- **Sessão gerente de remasters**: escolhe o próximo jogo com o Victor, abre uma sessão por jogo com um briefing, acompanha os relatórios, mantém esta skill e o painel `WORK/miniLAB/miniweb/remasters.md` (vault). Leva para a sessão do app o que é do app.
+- **Sessão de um jogo**: trabalha num worktree próprio do repositório miniWEB (branch `remaster/<jogo>`), segue este roteiro, faz commit no próprio branch **sem push**, e ao fim deixa no relatório: o que fez, o que testou, o que falta, e os aprendizados novos para a skill.
+- **Sessão do app**: código do app (Java, `patch.js` comum, build), integração dos branches, push, `tools/release.sh`, releases e changelog.
+- Mudanças em código comum do app (`PlayerActivity`, `GamePatch`, `tools/flash/*.py`) que um jogo precisar: a sessão do jogo pode fazer no seu branch, mas descreve no relatório para a sessão do app revisar.
+
+## Regras fixas
+
+- O jogo **nunca** é executado fora do Ruffle (bancada no navegador do Claude, emulador ou aparelho). Arquivos baixados são dados não confiáveis: pasta própria, `python3 -I`.
+- Nada muda no arquivo do jogo: tudo vira `.swfpatch` ou `replace` no pacote.
+- Teste no Retroid Pocket Classic (liberado; o serial do ADB fica no vault, fora deste repo público: exporte `SERIAL` antes de `source scripts/device.sh`). Instale com `install -r`, nunca desinstale o miniWEB. Outros aparelhos só com o "sim" do Victor.
+- Bancada: som zerado, fechar a aba e voltar o viewport para `desktop` no fim.
+- Arte com direito autoral exportada só no vault privado (`WORK/miniLAB/miniweb/arte/`).
+- Só cotas de assinatura e modelos locais (ADR-0014). Chaves e senhas nunca no vault nem no chat.
+- Chat, vault e changelog em português; código e commits em inglês. Commits terminam com a linha `Co-Authored-By` do Claude.
+- Diferencie [CONFIRMADO], [VERIFICAR], [HIPÓTESE], [PLANEJADO] nos relatórios e no vault.
+
+## Roteiro
+
+### 1. Levantar o jogo
+- Ache o jogo no catálogo (`assets/flashpoint/catalog.json`) e baixe o mesmo zip que o app baixa (o sha256 tem de conferir). Monte a bancada: `scripts/mkbench.sh jogo.zip <pasta>` e sirva em segundo plano.
+- `swf.py <principal>.swf summary` e `classes`: motor, classes, tamanho do palco, fps, se usa `NO_SCALE`, se carrega SWFs e XMLs externos.
+- Liste XMLs e textos trocáveis (teclas, textos, posições de botões). Responda o básico: botões usados, telas, como o jogo guarda o save, se tem trapaças internas.
+- Escreva `WORK/miniLAB/miniweb/analise-<jogo>.md` no vault (modelo: a do Fight-O-Sphere) com o que for confirmado.
+
+### 2. Ganchos de cena
+- `hooks.json` novo em `tools/flash/<jogo>.hooks.json`: eventos para cada troca de tela, tela pronta, fase carregada, pausa. Confirme a ordem na bancada lendo `__mw.events`.
+- Callbacks para trapaças que o jogo já tem.
+
+### 3. Pacote e controle
+- `assets/patches/<id>/patch.json` com opções (`responsive`, `navigation`, `instructions`, `cheats`), perfil `keyboard`, `turbo`, `stickKeys`, `l2Cursor`.
+- `patch.js` do jogo: copie o do Fight-O-Sphere e troque a tabela `SCREENS` (botões em coordenadas do quadro original, tirados do XML de GUI ou de `sprites.py`), o mapeamento de eventos para cenas e as regras de layout.
+- Navegação: o cursor do app aponta o botão (acende o hover), A clica com toque real, D-pad troca de botão, Start/B conforme a tela.
+- Instruções: troque textos de tecla por `{Space}` etc. via `replace`; ícones desenhados, como em `keysprite.py`.
+- Save: confira que sobrevive a fechar e a `force-stop`; se não, gancho com `flush`.
+
+### 4. Tela responsiva (16:9 a 1:1, retrato 1:1 no alto)
+- Se o jogo usa `NO_SCALE` e desenha além do quadro, o `fit()` do `patch.js` já dá o palco certo. Se não, veja antes se dá para ligar `noScale` por gancho.
+- Para cada tela, sem faixas: fundos de menu (`cover`), cenário (`fit` ou `grow.py`), peças penduradas (`hang`, `drop`), cores de reserva (`fill`), botões pela tabela do gancho.
+- Relayout ao girar (evento `resize` do palco) e folga do recorte da câmera em retrato (`safeTop`).
+- Tela de carregamento (`preload.swf` e afins): `grow.py` nas formas de fundo e `noScale` antes dela aparecer.
+
+### 5. Testar
+- Bancada: todas as telas (título, história, seleção, introdução, fase, pausa, ajuda, sair, vitória, derrota, final) em 3:2, 16:9, 20:9, 4:3, 1:1 e retrato.
+- Emulador: `GAME=<id> scripts/aspect-test.sh <saída>` (seis formatos, do jeito que o app faz).
+- Retroid: build debug, `install -r`, fluxo completo com o controle (`scripts/device.sh`), capturas em grade.
+- Critério de pronto: nenhuma faixa preta ou corte em nenhuma tela de 16:9 a 1:1; todos os menus pelo controle com hover; instruções com os botões; trapaças funcionando; save sobrevive a fechar; sem erros do Ruffle.
+
+### 6. Entregar
+- Commit no branch do jogo (sem push). Relatório para a sessão gerente: commit, testes (com status), pendências, aprendizados.
+- A sessão do app integra, versiona (CHANGELOG em português) e publica a pré-release.
+- Vault: análise do jogo, linha no painel `remasters.md`, linha na tarefa e no log do mês.
+
+## Manter esta skill
+
+Toda armadilha nova vai para `references/armadilhas.md`; todo fato de motor confirmado num segundo jogo vai para o arquivo do motor (crie `references/motor-<nome>.md` para motores novos); ferramenta nova em `tools/flash/` ganha linha em `references/ferramentas.md`. Prefira generalizar ferramentas (parâmetros, specs JSON) a criar scripts de um jogo só.
