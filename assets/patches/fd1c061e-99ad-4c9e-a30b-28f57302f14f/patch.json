@@ -10,16 +10,17 @@
   "files": [
     {"path": "CNAdventureTime4.swf", "swfpatch": "CNAdventureTime4.swfpatch"},
     {"path": "preload.swf", "swfpatch": "preload.swfpatch", "option": "responsive"},
-    {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey"},
+    {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey", "inputs": ["gamepad", "touch"]},
     {"path": "main.swf", "swfpatch": "main-hang.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main-keys-hang.swfpatch", "option": "responsive"},
     {"path": "GUI_structure.xml", "option": "responsive", "replace": {"<asset id=\"ScreenWin_inter_content\">": "<asset id=\"ScreenWin_inter_content\"><name>mwHang_156.75_37.25</name>", "<asset id=\"ScreenWin_inter_content_goal\">": "<asset id=\"ScreenWin_inter_content_goal\"><name>mwHang_244.65_37.25</name>", "<asset id=\"ScreenLose_desc_container_txt\">": "<asset id=\"ScreenLose_desc_container_txt\"><name>mwHang_162.3_37.25</name>", "<asset id=\"ScreenTCLevel_inter_perfect_container_txt\">": "<asset id=\"ScreenTCLevel_inter_perfect_container_txt\"><name>mwTxtCollect</name>", "<asset id=\"ScreenTCLevel_inter_x_container_txt\">": "<asset id=\"ScreenTCLevel_inter_x_container_txt\"><name>mwTxtX</name>", "<asset id=\"ScreenFinalWin_inter_txt_win\">": "<asset id=\"ScreenFinalWin_inter_txt_win\"><name>mwHang_181.05_37.25</name>"}},
-    {"path": "strings.xml", "option": "instructions", "needs": "space", "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}},
-    {"path": "strings/strings.xml", "option": "instructions", "needs": "space", "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}}
+    {"path": "strings.xml", "option": "instructions", "needs": "space", "inputs": ["gamepad", "touch"], "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}},
+    {"path": "strings/strings.xml", "option": "instructions", "needs": "space", "inputs": ["gamepad", "touch"], "replace": {"<source>SPACEBAR</source>": "<source>{Space}</source>"}}
   ],
   "keyboard": {"A": "Space", "B": "Space", "X": "", "Y": "", "START": "", "SELECT": "", "L1": "", "R1": "",
     "DPAD_UP": "ArrowUp", "DPAD_DOWN": "ArrowDown", "DPAD_LEFT": "ArrowLeft", "DPAD_RIGHT": "ArrowRight"},
   "turbo": {"X": "Space", "Y": "Space"},
+  "gameTouch": {"gamepad": false, "touch": false, "keyboard": true},
   "touchPad": {
     "_doc": "On-screen gamepad of this game (Victor): D-pad, A as on the gamepad, B as Up (another way to jump).",
     "send": {"B": "DPAD_UP"},

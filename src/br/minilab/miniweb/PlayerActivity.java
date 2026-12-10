@@ -202,6 +202,13 @@ public class PlayerActivity extends Activity {
             public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() {
                 return null;
             }
+
+            // a finger on the game is dropped when the patch says so for this input mode ("gameTouch")
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent e) {
+                if (blockFinger(e)) return true;
+                return super.dispatchTouchEvent(e);
+            }
         };
         web.setBackgroundColor(Color.BLACK);
         setupWebView();
@@ -887,6 +894,7 @@ public class PlayerActivity extends Activity {
         }
         Log.d(TAG, "flashpoint: " + id + " → " + launch);
         pack = GamePatch.load(this, id, Controls.readConfig(this, gameKey).patches);
+        if (pack != null) pack.inputMode = input.mode;   // files with "inputs" follow the mode at opening
         patchBase = "content/" + host + path.substring(0, path.lastIndexOf('/') + 1);
         saveFile = Prefs.saveFile(this, gamePath, gameName, gameKey);
         resolveConfig(null);
@@ -938,6 +946,7 @@ public class PlayerActivity extends Activity {
         if (cj.gamepad != null) gp = cj.gamepad;
         if (cj.cursor != null) cur = cj.cursor;
         cursorEnabled = cur != null ? cur : flash;
+        if (pack != null && InputDevices.KEYBOARD.equals(input.mode)) cursorEnabled = false;   // the real mouse points
         if (cj.orientation != null) orient = cj.orientation;
         String profile = cj.profile != null ? cj.profile : Controls.defaultProfile(this);
         GamePatch pk = pack;
@@ -2291,7 +2300,7 @@ public class PlayerActivity extends Activity {
         pc[0].pressure = 1f;
         pc[0].size = 0.05f;
         MotionEvent ev = MotionEvent.obtain(down, t, action, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
-        web.dispatchTouchEvent(ev);
+        injectTouch(ev);
         ev.recycle();
     }
 
@@ -2467,9 +2476,27 @@ public class PlayerActivity extends Activity {
         MotionEvent ev = MotionEvent.obtain(since, t, action, 1, pp, pc, 0, 0, 1f, 1f, 0, 0,
                 hover ? InputDevice.SOURCE_MOUSE : InputDevice.SOURCE_TOUCHSCREEN, 0);
         if (hover) web.dispatchGenericMotionEvent(ev);
-        else web.dispatchTouchEvent(ev);
+        else injectTouch(ev);
         if (action == MotionEvent.ACTION_UP) hoverIn = false;   // after a touch the mouse enters again
         ev.recycle();
+    }
+
+    private boolean injecting;   // a touch the app itself sends to the page (navigation tap, cursor click)
+
+    private void injectTouch(MotionEvent ev) {
+        injecting = true;
+        try { web.dispatchTouchEvent(ev); } finally { injecting = false; }
+    }
+
+    /**
+     * Whether a real finger on the game reaches it: the patch's "gameTouch" per input mode. The mouse and the
+     * app's own touches always pass; the on-screen gamepad is its own view and is not affected.
+     */
+    private boolean blockFinger(MotionEvent e) {
+        GamePatch pk = pack;
+        if (injecting || pk == null || !gameRunning) return false;
+        if (e.isFromSource(InputDevice.SOURCE_MOUSE) || e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return false;
+        return !pk.gameTouch(input.mode);
     }
 
     @Override

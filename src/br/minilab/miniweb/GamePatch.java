@@ -26,7 +26,10 @@ import java.util.zip.Inflater;
  * Patch pack of one Flashpoint game (assets/patches/&lt;id&gt;/patch.json): changes applied while the game is served,
  * never to the game file. Each pack can be switched off (whole or by option) in the game settings.
  *
- * patch.json: options [{id, label{pt,en}, default}], files [{path, swfpatch | replace{from: to}, option?, needs?}],
+ * patch.json: options [{id, label{pt,en}, default}], files [{path, swfpatch | replace{from: to}, option?, needs?,
+ * inputs?}] (inputs: input modes, as InputDevices, the file applies in; the mode when the game opens counts),
+ * gameTouch {gamepad|touch|keyboard: bool} (whether a finger on the game reaches it in that mode; default true),
+ * touchPad (the game's on-screen gamepad, see VirtualPad),
  * keyboard {button: key} (the pack's controller profile), turbo {button: key}, stickKeys, l2Cursor,
  * cheats [{type: toggle|action, call, label{pt,en}, scene?}], script (JavaScript file run in the Flash page).
  */
@@ -39,6 +42,8 @@ final class GamePatch {
     private final Map<String, Boolean> options = new HashMap<>();
     private final Map<String, byte[]> cache = new HashMap<>();
     private final Context app;
+    /** Input mode when the game opened (InputDevices.GAMEPAD / KEYBOARD / TOUCH): picks the files with "inputs". */
+    String inputMode = InputDevices.TOUCH;
 
     private GamePatch(Context c, String id, JSONObject json, JSONObject saved) {
         this.app = c.getApplicationContext();
@@ -119,6 +124,12 @@ final class GamePatch {
         }
     }
 
+    /** Whether a finger on the game reaches it in this input mode ("gameTouch"; default yes). */
+    boolean gameTouch(String mode) {
+        JSONObject t = json.optJSONObject("gameTouch");
+        return t == null || t.optBoolean(mode, true);
+    }
+
     /** Options for the page script: {option: on/off}. */
     String optionsJson() {
         return new JSONObject(options).toString();
@@ -141,6 +152,8 @@ final class GamePatch {
             if (f == null || !rel.equalsIgnoreCase(f.optString("path"))) continue;
             String o = f.optString("option", "");
             if (!o.isEmpty() && !opt(o)) continue;
+            JSONArray modes = f.optJSONArray("inputs");
+            if (modes != null && !modes.toString().contains("\"" + inputMode + "\"")) continue;
             String needs = f.optString("needs", "");
             if (needs.equals("space") && spaceLabel == null) continue;
             if (needs.equals("spaceKey") && (spaceLabel == null || spaceLabel.length() > 2)) continue;
