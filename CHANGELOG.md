@@ -4,6 +4,14 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.13
+
+- Fight-O-Sphere em celulares e tablets: ao girar a tela, placas, botões e cenários se reajustam na hora (antes só na tela seguinte).
+- Retrato: o jogo fica num quadrado 1:1 no alto da tela; a parte de baixo fica livre (para um gamepad na tela, mais adiante).
+- Telas mais largas que 16:9: o jogo para em 16:9, centralizado, com faixas pretas nas laterais, sem mostrar o que fica fora disso.
+- Fundo vermelho da caverna (carregamento da fase, vitória, derrota e final): o degradê original cresce até cobrir a tela, então não há mais emenda de cor lisa nas laterais e embaixo.
+- Removido o quadro amarelo antigo de seleção, que aparecia quando o cursor do miniWEB estava desligado.
+
 ## 0.15.12
 
 - Fight-O-Sphere, transições entre telas: o cursor mostra o clique no botão, some durante a transição e só volta, já sobre o botão da tela nova, quando ela termina de aparecer.

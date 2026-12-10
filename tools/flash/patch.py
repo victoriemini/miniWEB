@@ -78,9 +78,10 @@ def hook_code(pool, event, args):
 
 OPS0 = {'getlocal0': 0xd0, 'getlocal1': 0xd1, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
         'divide': 0xa3, 'returnvalue': 0x48, 'returnvoid': 0x47, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
-        'convert_d': 0x75, 'convert_s': 0x70, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad}
+        'convert_d': 0x75, 'convert_s': 0x70, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad,
+        'oplabel': 0x09}   # oplabel: the AVM2 'label' instruction, required where a backward jump lands
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
-OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f}
+OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f, 'constructprop': 0x4a}
 OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17, 'ifne': 0x14}
 
 def assemble(pool, ops, traitmn=None):
@@ -101,6 +102,7 @@ def assemble(pool, ops, traitmn=None):
         elif k == 'pushbyte': out += bytes([0x24, op[1] & 0xff])
         elif k == 'pushshort': out.append(0x25); out += u30(op[1] & 0xffffffff)
         elif k == 'pushstring': out.append(0x2c); out += u30(pool.string(op[1]))
+        elif k == 'newarray': out.append(0x56); out += u30(op[1])
         elif k == 'getlocal': out.append(0x62); out += u30(op[1])
         elif k == 'setlocal': out.append(0x63); out += u30(op[1])
         elif k in OPSJ: out.append(OPSJ[k]); fix.append((len(out), op[1])); out += b'\0\0\0'

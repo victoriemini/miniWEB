@@ -6,7 +6,7 @@
  *   gets the screen's aspect ratio (at least 600x400) and is scaled to fill the screen: no bars, no stretching.
  * - navigation: the app sends gamepad actions to window.__mwNav(action) while a menu screen is shown; each screen
  *   has its buttons (from GUI_structure.xml); the app's stick cursor points at the selected one (the game shows its
- *   hover state) and "ok" clicks it. Without the app (or its cursor), a highlight frame marks it. After the stick moved
+ *   hover state) and "ok" clicks it (no marker without the app's cursor). After the stick moved
  *   the cursor, the app sends "home": back to the screen's first button.
  * - pointer: the app's cursor is a mouse for the page (hover events) and is reported here too
  *   (window.__mwPointer(x, y), page pixels): after a touch Ruffle needs a pointerenter before mouse moves count again,
@@ -29,10 +29,12 @@
         if (!p) return;
         var vw = window.innerWidth, vh = window.innerHeight;
         if (!opts.responsive) { P.W = 600; P.H = 400; P.s = Math.min(vw / 600, vh / 400); P.ox = (vw - 600 * P.s) / 2; P.oy = (vh - 400 * P.s) / 2; place(); return; }
-        var a = vw / vh;
+        // between 1:1 and 16:9 the stage takes the screen's shape; wider screens get 16:9 (centred, black at the
+        // sides) and portrait screens a 1:1 square at the top (the space below is for a touch gamepad)
+        var a = Math.max(1, Math.min(16 / 9, vw / vh));
         var W = Math.max(600, Math.round(400 * a)), H = Math.max(400, Math.round(600 / a));
         var s = Math.min(vw / W, vh / H);
-        P.W = W; P.H = H; P.s = s; P.ox = (vw - W * s) / 2; P.oy = (vh - H * s) / 2;
+        P.W = W; P.H = H; P.s = s; P.ox = (vw - W * s) / 2; P.oy = vw < vh ? 0 : (vh - H * s) / 2;
         p.style.cssText += ';position:fixed!important;left:' + P.ox + 'px!important;top:' + P.oy + 'px!important;width:' + W
             + 'px!important;height:' + H + 'px!important;transform:scale(' + s + ');transform-origin:0 0;max-width:none!important;max-height:none!important';
         place();
@@ -152,12 +154,10 @@
         }
     };
 
-    // ------------------------------------------------------------------ selection: the app's cursor or a highlight
-    var hl = null;
+    // ------------------------------------------------------------------ selection: the app's cursor
     function place() {
         var sc = SCREENS[P.scene];
         if (!opts.navigation || !sc || !P.ready) {
-            if (hl) hl.style.display = 'none';
             if (bridge && bridge.cursorAt && sc && !P.ready) { try { bridge.cursorAt(-1, -1); } catch (e) { } }   // hidden
             return;
         }
@@ -167,22 +167,7 @@
         var tip = toPage(b.x + b.w * f[0], b.y + b.h * f[1]);
         var ok = false;
         if (bridge && bridge.cursorAt) { try { ok = bridge.cursorAt(tip[0], tip[1]); } catch (e) { } }
-        if (ok) { if (hl) hl.style.display = 'none'; hoverAt(tip[0], tip[1]); return; }
-        if (!hl) {
-            hl = document.createElement('div');
-            hl.id = 'mw-nav-highlight';
-            var st = document.createElement('style');
-            st.textContent = '#mw-nav-highlight{position:fixed;z-index:2147483646;pointer-events:none;box-sizing:border-box;'
-                + 'border:5px solid #ffe14d;border-radius:20px;box-shadow:0 0 0 3px rgba(0,0,0,.6),0 0 22px 6px rgba(255,225,77,.85),inset 0 0 12px rgba(255,225,77,.5);'
-                + 'transition:left .12s,top .12s,width .12s,height .12s;animation:mwpulse 1s ease-in-out infinite}'
-                + '@keyframes mwpulse{0%,100%{opacity:1}50%{opacity:.7}}';
-            document.head.appendChild(st);
-            document.body.appendChild(hl);
-        }
-        var tl = toPage(b.x - b.w / 2 - 4, b.y - b.h / 2 - 4), br = toPage(b.x + b.w / 2 + 4, b.y + b.h / 2 + 4);
-        hl.style.left = tl[0] + 'px'; hl.style.top = tl[1] + 'px';
-        hl.style.width = (br[0] - tl[0]) + 'px'; hl.style.height = (br[1] - tl[1]) + 'px';
-        hl.style.display = 'block';
+        if (ok) hoverAt(tip[0], tip[1]);
     }
 
     // ------------------------------------------------------------------ clicks
