@@ -179,6 +179,7 @@ final class Library {
         if (chosen.isFile()) img = readFile(chosen);
         if (img == null && nextToGame != null) img = readFile(nextToGame);
         if (img == null && !j.flash()) img = coverFromZip(j.file);
+        if (img == null && j.fpId != null) img = Flashpoint.logo(c, j.fpId);   // store logo, also before installing
         if (img == null && photo.isFile()) img = readFile(photo);
         if (img == null) return null;
         Bitmap b = downscale(img, side);
@@ -371,7 +372,7 @@ final class Library {
         return BitmapFactory.decodeByteArray(img, 0, img.length, o);
     }
 
-    private static byte[] readFile(File f) {
+    static byte[] readFile(File f) {
         try { return readBytes(new java.io.FileInputStream(f)); } catch (Exception e) { return null; }
     }
 

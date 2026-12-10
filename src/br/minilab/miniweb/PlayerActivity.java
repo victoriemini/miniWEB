@@ -247,6 +247,10 @@ public class PlayerActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         web.destroy();
         closeZip();
+        final File f = fpFile;
+        final String id = fpId;
+        final android.content.Context app = getApplicationContext();
+        if (f != null && id != null) new Thread(() -> Flashpoint.mergeExtras(app, f, id)).start();
         super.onDestroy();
     }
 
@@ -613,6 +617,8 @@ public class PlayerActivity extends Activity {
         ZipFile z = new ZipFile(file);
         String fp = Flashpoint.zipId(z);
         if (fp != null) {
+            fpFile = file;
+            fpId = fp;
             prepareFlashpoint(z, fp);
             return;
         }
@@ -662,6 +668,9 @@ public class PlayerActivity extends Activity {
     }
 
     /** Flashpoint zip: start URL from the catalog (launchCommand), or the first .swf in the zip. */
+    private volatile File fpFile;
+    private volatile String fpId;
+
     private void prepareFlashpoint(ZipFile z, String id) throws IOException {
         Flashpoint.Entry e = Flashpoint.find(this, id);
         String launch = e != null ? e.url : null;
@@ -987,8 +996,21 @@ public class PlayerActivity extends Activity {
         if (e == null && url.getEncodedPath() != null) e = z.getEntry("content/" + h + url.getEncodedPath());
         if (e == null) e = z.getEntry("content/" + h.toLowerCase(Locale.ROOT) + path);
         if (e == null || e.isDirectory()) {
-            Log.d(TAG, "flashpoint: not found " + h + path);
-            return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+            // not in the zip: the Flashpoint game server takes these from the online Legacy archive; so do we (once,
+            // then the file is added to the game file and it plays offline)
+            String encoded = url.getEncodedPath() == null || url.getEncodedPath().isEmpty() ? "/" : url.getEncodedPath();
+            if (encoded.endsWith("/")) encoded += "index.html";
+            File extra = fpId == null || path.equals("/favicon.ico") ? null : Flashpoint.legacyFile(this, fpId, h, path, encoded);
+            if (extra == null) {
+                Log.d(TAG, "flashpoint: not found " + h + path);
+                return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+            }
+            try {
+                String type = path.toLowerCase(Locale.ROOT).endsWith(".swf") ? "application/x-shockwave-flash" : mimeType(path);
+                return response(type, 200, "OK", headers, new java.io.FileInputStream(extra));
+            } catch (IOException ex) {
+                return response("text/plain", 500, "Error", headers, new ByteArrayInputStream(new byte[0]));
+            }
         }
         try {
             InputStream in = z.getInputStream(e);

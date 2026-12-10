@@ -10,9 +10,11 @@
     <string name="add_folder">Adicionar pasta de jogos</string>
     <string name="add_game_folder">+ Adicionar pasta de jogos</string>
     <string name="add_game_plus">+ Adicionar jogo (.web ou .swf)</string>
+    <string name="add_games">Adicionar jogos</string>
     <string name="advanced_settings">Configurações avançadas</string>
     <string name="allow_file_access">Permitir acesso aos arquivos</string>
     <string name="allow_file_access_list">Permitir acesso aos arquivos para listar os jogos</string>
+    <string name="alternate_titles">Outros títulos</string>
     <string name="app_default">Padrão do app</string>
     <string name="app_default_named">Padrão do app (%1$s)</string>
     <string name="auto_on_flash">Automático (ligado em jogos Flash)</string>
@@ -104,6 +106,9 @@
     <string name="external_count"> · %1$d de fora</string>
     <string name="favorite">Favorito</string>
     <string name="file">Arquivo</string>
+    <string name="filter_format">Formato</string>
+    <string name="filter_installed">Instalados</string>
+    <string name="filter_show">Mostrar</string>
     <string name="finish">Concluir</string>
     <string name="folders">Pastas</string>
     <string name="folders_desc">Os jogos (.web e .swf) destas pastas aparecem na biblioteca. Os arquivos nunca são apagados pelo app.</string>
@@ -111,6 +116,7 @@
     <string name="fp_downloading">Baixando… %1$d%%</string>
     <string name="fp_install">Instalar · %1$s</string>
     <string name="fp_installed">Instalado.</string>
+    <string name="fp_notes">Notas do Flashpoint</string>
     <string name="fp_one_at_a_time">Outro jogo está sendo baixado. Espere terminar (um download por vez, para poupar os servidores do Flashpoint).</string>
     <string name="fp_source">Flashpoint Archive (flashpointarchive.org)</string>
     <string name="free">Livre</string>
@@ -128,7 +134,7 @@
     <string name="help_text">Na biblioteca:\n• A: abre a página do jogo (lá, A de novo joga)\n• Y: opções rápidas do jogo (favoritar, capa, configurações)\n• X: buscar   • Select: ordenar e exibir\n• L1/R1: troca de aba   • Start: configurações\n\nDurante o jogo:\n• Voltar: menu de pausa (continuar, salvar, capa, recarregar, sair)\n• Select+Start por 1 s: sai salvando\n• Jogos Flash: o analógico move o cursor; A ou R2 clica\n\nJogos: arquivos .web (um .zip com o index.html) ou .swf (Flash).</string>
     <string name="hint_open">Abrir</string>
     <string name="hint_options">Opções</string>
-    <string name="hint_tabs">Abas</string>
+    <string name="hint_tabs">Lojas</string>
     <string name="how_it_works">Como funciona</string>
     <string name="how_it_works_text">Cada jogo é um arquivo .web (um .zip com o index.html) ou um .swf (Flash, que roda no Ruffle). O jogo roda na WebView do Android, sem internet e sem acesso aos seus arquivos.</string>
     <string name="http_429">o site está limitando pedidos (429); tente de novo em alguns minutos</string>
@@ -179,6 +185,7 @@
     <string name="play">Jogar</string>
     <string name="play_a_bit">Jogue um pouco (passe da tela de título) para o app pegar todos os arquivos. Depois toque em Concluir.</string>
     <string name="play_button">▶  Jogar</string>
+    <string name="play_mode">Jogadores</string>
     <string name="play_time">Tempo de jogo</string>
     <string name="portrait">Retrato</string>
     <string name="profile_button_to_key">Botão → tecla</string>
@@ -263,9 +270,8 @@
     <string name="shelf_most_played">Mais jogados</string>
     <string name="shelf_recently_added">Adicionados recentemente</string>
     <string name="size">Tamanho</string>
-    <string name="sort_and_view">Ordenar e exibir</string>
+    <string name="sort_and_filter">Ordenar e filtrar</string>
     <string name="sort_by">Ordenar por</string>
-    <string name="sort_line">Ordenar: %1$s</string>
     <string name="sort_name_az">Nome (A–Z)</string>
     <string name="sort_name_za">Nome (Z–A)</string>
     <string name="sort_recent">Jogados recentemente</string>
@@ -279,6 +285,7 @@
     <string name="tab_all">Todos</string>
     <string name="tab_discover">Descobrir</string>
     <string name="tab_favorites">Favoritos</string>
+    <string name="tab_library">Biblioteca</string>
     <string name="tap_to_allow">Toque para permitir</string>
     <string name="tap_to_edit">Toque para editar</string>
     <string name="this_folder_only">Só esta pasta</string>
@@ -296,7 +303,6 @@
     <string name="version_build">Versão %1$s (build %2$d)</string>
     <string name="version_n">Versão %1$s</string>
     <string name="view_large">Grade grande</string>
-    <string name="view_line">Exibição: %1$s</string>
     <string name="view_list">Lista</string>
     <string name="view_mode">Modo de exibição</string>
     <string name="view_small">Grade pequena</string>

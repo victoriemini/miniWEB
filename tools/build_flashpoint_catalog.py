@@ -42,15 +42,16 @@ def main():
     for collection, where in COLLECTIONS.items():
         rows = con.execute(
             "SELECT g.id, g.title, g.developer, g.publisher, g.series, g.releaseDate, g.language, g.originalDescription,"
-            " g.status, g.tagsStr, d.launchCommand, d.dateAdded, d.size, d.sha256"
+            " g.status, g.tagsStr, g.notes, g.alternateTitles, g.playMode, d.launchCommand, d.dateAdded, d.size, d.sha256"
             " FROM game g JOIN game_data d ON d.id = g.activeDataId"
             " WHERE g.library = 'arcade' AND g.platformName = 'Flash' AND g.broken = 0 AND g.extreme = 0"
             " AND d.launchCommand LIKE 'http%' AND " + where + " ORDER BY g.orderTitle, g.title").fetchall()
-        for (gid, title, dev, pub, series, date, lang, desc, status, tags, launch, added, size, sha) in rows:
+        for (gid, title, dev, pub, series, date, lang, desc, status, tags, notes, alt, mode, launch, added, size, sha) in rows:
             e = {"id": gid, "title": title.strip(), "collection": collection, "url": launch.strip(),
                  "zip": epoch_ms(added), "size": size, "sha256": sha.lower()}
             for k, v in (("developer", dev), ("publisher", pub), ("series", series), ("date", date),
-                         ("language", lang), ("description", desc), ("status", status), ("tags", tags)):
+                         ("language", lang), ("description", desc), ("status", status), ("tags", tags),
+                         ("notes", notes), ("alternateTitles", alt), ("playMode", mode)):
                 v = (v or "").strip()
                 if v:
                     e[k] = v

@@ -264,6 +264,9 @@ public class GameActivity extends BaseActivity {
             if (!entry.publisher.isEmpty()) l.add(new String[]{getString(R.string.publisher), entry.publisher});
             if (!entry.date.isEmpty()) l.add(new String[]{getString(R.string.release_date), entry.date});
             if (!entry.series.isEmpty()) l.add(new String[]{getString(R.string.series), entry.series});
+            if (!entry.alternateTitles.isEmpty()) l.add(new String[]{getString(R.string.alternate_titles), entry.alternateTitles});
+            if (!entry.playMode.isEmpty()) l.add(new String[]{getString(R.string.play_mode), entry.playMode});
+            if (!entry.notes.isEmpty()) l.add(new String[]{getString(R.string.fp_notes), entry.notes.trim()});
             if (!entry.language.isEmpty()) l.add(new String[]{getString(R.string.language), entry.language});
             if (!entry.status.isEmpty() && !entry.status.equals("Playable")) l.add(new String[]{getString(R.string.status), entry.status});
             l.add(new String[]{getString(R.string.source), getString(R.string.fp_source)});

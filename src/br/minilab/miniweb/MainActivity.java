@@ -34,7 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Library: top bar (drawer, search, filter, +), tabs (Discover, All, Favorites, Flash, HTML5),
+ * Library: top bar (sort/filter sheet on the left, store bar, search, menu sheet on the right),
  * game grid and each game's page.
  */
 public class MainActivity extends BaseActivity {
@@ -45,18 +45,21 @@ public class MainActivity extends BaseActivity {
     };
     private static boolean introShown = false;
 
-    /** Tabs: keys and labels. Stores (Flashpoint, itch.io) join here when they exist. */
-    private static final String[] TABS = {"discover", "all", "favorites", "flash", "html5", "flashpoint"};
+    /** Store bar: keys and labels. Stores (itch.io...) join here when they exist. */
+    private static final String[] TABS = {"discover", "library", "flashpoint"};
+    private static final String[] SORT_KEYS = {"az", "za", "recentes", "novos"};
+    private static final String[] VIEW_KEYS = {"grande", "pequena", "lista"};
     private String tabLabel(String key) {
         switch (key) {
             case "discover": return getString(R.string.tab_discover);
-            case "all": return getString(R.string.tab_all);
-            case "favorites": return getString(R.string.tab_favorites);
-            case "flash": return "Flash";
             case "flashpoint": return "Flashpoint";
-            default: return "HTML5";
+            default: return getString(R.string.tab_library);
         }
     }
+
+    /** Filters of the sort/filter sheet: show (all, favorites, installed) and format (all, flash, html5). */
+    private String showFilter() { return Prefs.sp(this).getString("mostrar", "all"); }
+    private String formatFilter() { return Prefs.sp(this).getString("formato", "all"); }
 
     private List<Library.Game> allGames = new ArrayList<>();
     private List<Library.Game> storeGames = new ArrayList<>();   // Flashpoint tab: the whole catalog (installed or not)
@@ -85,7 +88,15 @@ public class MainActivity extends BaseActivity {
             return;
         }
         tab = Prefs.sp(this).getString("tab", "discover");
-        if (!java.util.Arrays.asList(TABS).contains(tab)) tab = "discover";
+        if (!java.util.Arrays.asList(TABS).contains(tab)) {
+            // 0.12.0 had All/Favorites/Flash/HTML5 tabs: they are filters of the library now
+            String show = tab.equals("favorites") ? "favorites" : "all";
+            String format = tab.equals("flash") || tab.equals("html5") ? tab : "all";
+            if (tab.equals("all") || tab.equals("favorites") || tab.equals("flash") || tab.equals("html5")) {
+                Prefs.sp(this).edit().putString("mostrar", show).putString("formato", format).apply();
+                tab = "library";
+            } else tab = "discover";
+        }
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(Ui.BACKGROUND);
 
@@ -94,17 +105,38 @@ public class MainActivity extends BaseActivity {
         int p = Ui.dp(this, 12);
         col.setPadding(p, p, p, 0);
 
-        // top bar: menu, title (or search), search button, filter, +
+        // top bar: sort/filter (left sheet), store bar (scrolls when it does not fit) or search, search, menu (right sheet)
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        Button menu = Ui.iconButton(this, "☰", getString(R.string.menu));
-        bar.addView(menu, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
-        FrameLayout titleBox = new FrameLayout(this);
-        FrameLayout.LayoutParams lpLogo = new FrameLayout.LayoutParams(-2, Ui.dp(this, 30), Gravity.START | Gravity.CENTER_VERTICAL);
-        lpLogo.leftMargin = Ui.dp(this, 14);
-        titleBox.addView(logoView(), lpLogo);
-        title = titleBox;
-        bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        Button filterButton = Ui.iconButton(this, "⇅", getString(R.string.sort_and_filter));
+        bar.addView(filterButton, new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48)));
+        HorizontalScrollView tabScroller = new HorizontalScrollView(this);
+        tabScroller.setHorizontalScrollBarEnabled(false);
+        tabScroller.setFocusable(false);
+        tabScroller.setFadingEdgeLength(Ui.dp(this, 16));
+        tabScroller.setHorizontalFadingEdgeEnabled(true);
+        tabBar = new LinearLayout(this);
+        tabBar.setGravity(Gravity.CENTER_VERTICAL);
+        for (String a : TABS) {
+            TextView t = Ui.textView(this, tabLabel(a), 15, Ui.TEXT2);
+            t.setTag(a);
+            t.setGravity(Gravity.CENTER);
+            t.setSingleLine(true);
+            t.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+            t.setBackground(Ui.focusableBg(this, Ui.BACKGROUND, 18));
+            t.setFocusable(true);
+            t.setClickable(true);
+            t.setOnClickListener(v -> selectTab((String) v.getTag()));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.leftMargin = Ui.dp(this, 6);
+            tabBar.addView(t, lp);
+            tabButtons.add(t);
+        }
+        tabScroller.addView(tabBar);
+        title = tabScroller;
+        LinearLayout.LayoutParams lpt = new LinearLayout.LayoutParams(0, -2, 1);
+        lpt.leftMargin = Ui.dp(this, 2);
+        bar.addView(title, lpt);
         search = new EditText(this);
         search.setHint(R.string.search_games);
         search.setSingleLine(true);
@@ -119,39 +151,14 @@ public class MainActivity extends BaseActivity {
         bar.addView(search, lpb);
         closeSearchButton = Ui.iconButton(this, "✕", getString(R.string.close_search));
         searchButton = Ui.iconButton(this, "🔍", getString(R.string.search));
-        Button filterButton = Ui.iconButton(this, "⇅", getString(R.string.sort_and_view));
-        Button addButton = Ui.iconButton(this, "+", getString(R.string.add));
-        addButton.setTextSize(26);
+        Button menu = Ui.iconButton(this, "☰", getString(R.string.menu));
         closeSearchButton.setVisibility(View.GONE);
-        for (Button bt : new Button[]{closeSearchButton, searchButton, filterButton, addButton}) {
+        for (Button bt : new Button[]{closeSearchButton, searchButton, menu}) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
             lp.leftMargin = Ui.dp(this, 8);
             bar.addView(bt, lp);
         }
         col.addView(bar);
-
-        // scrollable tabs
-        HorizontalScrollView tabScroller = new HorizontalScrollView(this);
-        tabScroller.setHorizontalScrollBarEnabled(false);
-        tabScroller.setFocusable(false);
-        tabBar = new LinearLayout(this);
-        tabBar.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
-        for (String a : TABS) {
-            TextView t = Ui.textView(this, tabLabel(a), 15, Ui.TEXT2);
-            t.setTag(a);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
-            t.setBackground(Ui.focusableBg(this, Ui.BACKGROUND, 18));
-            t.setFocusable(true);
-            t.setClickable(true);
-            t.setOnClickListener(v -> selectTab((String) v.getTag()));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-            lp.rightMargin = Ui.dp(this, 6);
-            tabBar.addView(t, lp);
-            tabButtons.add(t);
-        }
-        tabScroller.addView(tabBar);
-        col.addView(tabScroller);
 
         // permission notice
         notice = new LinearLayout(this);
@@ -210,8 +217,7 @@ public class MainActivity extends BaseActivity {
         menu.setOnClickListener(v -> openDrawer());
         searchButton.setOnClickListener(v -> openSearch());
         closeSearchButton.setOnClickListener(v -> closeSearch());
-        filterButton.setOnClickListener(v -> showFilterDialog());
-        addButton.setOnClickListener(v -> showAddDialog());
+        filterButton.setOnClickListener(v -> openFilterSheet());
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             public void onTextChanged(CharSequence s, int a, int b, int c) { applyFilter(); }
@@ -229,6 +235,8 @@ public class MainActivity extends BaseActivity {
         Prefs.sp(this).edit().putString("tab", a).apply();
         highlightTab();
         applyFilter();
+        for (TextView t : tabButtons) if (t.getTag().equals(a)) t.post(() -> t.requestRectangleOnScreen(
+                new android.graphics.Rect(0, 0, t.getWidth(), t.getHeight())));   // keep the selected store visible
     }
 
     private void highlightTab() {
@@ -245,20 +253,17 @@ public class MainActivity extends BaseActivity {
             String k = (String) t.getTag();
             String name = tabLabel(k);
             if (k.equals("discover")) { t.setText(name); continue; }
-            int n = 0;
-            if (k.equals("flashpoint")) n = storeGames.size();
-            else for (Library.Game j : allGames) if (inTab(j, k)) n++;
-            t.setText(name + " (" + n + ")");
+            t.setText(name + " (" + (k.equals("flashpoint") ? storeGames.size() : allGames.size()) + ")");
         }
     }
 
-    private boolean inTab(Library.Game j, String k) {
-        switch (k) {
-            case "favorites": return Prefs.isFavorite(this, j.gameKey);
-            case "flash": return j.flash();
-            case "html5": return !j.flash();
-            default: return true;
-        }
+    /** Does the game pass the filters of the sort/filter sheet? */
+    private boolean matches(Library.Game j) {
+        String show = showFilter(), format = formatFilter();
+        if (show.equals("favorites") && !Prefs.isFavorite(this, j.gameKey)) return false;
+        if (show.equals("installed") && !j.file.isFile()) return false;
+        if (format.equals("flash") && !j.flash()) return false;
+        return !format.equals("html5") || !j.flash();
     }
 
     private void openSearch() {
@@ -267,7 +272,7 @@ public class MainActivity extends BaseActivity {
         search.setVisibility(View.VISIBLE);
         closeSearchButton.setVisibility(View.VISIBLE);
         // search covers the whole library (or the whole store, in a store tab)
-        if (!tab.equals("all") && !tab.equals("flashpoint")) { tab = "all"; highlightTab(); }
+        if (tab.equals("discover")) { tab = "library"; highlightTab(); }
         search.requestFocus();
         ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(search, 0);
         applyFilter();
@@ -292,8 +297,88 @@ public class MainActivity extends BaseActivity {
 
     // ---------------------------------------------------------------- drawer
 
-    private void openDrawer() {
+    /** Side sheet (drawer) sliding in from the left or the right. */
+    private android.app.Dialog sideSheet(View content, boolean left) {
         final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        ScrollView s = new ScrollView(this);
+        s.setFocusable(false);
+        s.addView(content);
+        s.setBackgroundColor(Ui.SURFACE);
+        d.setContentView(s);
+        int width = Math.min(Ui.dp(this, 320), getResources().getDisplayMetrics().widthPixels * 85 / 100);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setLayout(width, -1);
+            w.setGravity(left ? Gravity.START : Gravity.END);
+            w.setDimAmount(0.6f);
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        s.setTranslationX(left ? -width : width);
+        s.animate().translationX(0).setDuration(180).start();
+        d.setCanceledOnTouchOutside(true);
+        d.show();
+        return d;
+    }
+
+    interface Pick { void on(String key); }
+
+    /**
+     * A single-choice section of the sort/filter sheet: a ✓ marks the current option; choosing applies at once
+     * (the sheet stays open). Returns the row of the current option.
+     */
+    private View choiceSection(LinearLayout parent, String name, String[] labels, String[] keys, String current, Pick pick) {
+        parent.addView(Ui.sectionView(this, name));
+        final List<TextView> checks = new ArrayList<>();
+        View selected = null;
+        for (int i = 0; i < keys.length; i++) {
+            final int index = i;
+            TextView check = Ui.textView(this, "✓", 18, Ui.ACCENT);
+            check.setVisibility(keys[i].equals(current) ? View.VISIBLE : View.INVISIBLE);
+            checks.add(check);
+            LinearLayout row = Ui.row(this, labels[i], null, check, v -> {
+                for (int k = 0; k < checks.size(); k++) checks.get(k).setVisibility(k == index ? View.VISIBLE : View.INVISIBLE);
+                pick.on(keys[index]);
+            });
+            parent.addView(row);
+            if (keys[i].equals(current) || selected == null && i == keys.length - 1) selected = row;
+        }
+        return selected;
+    }
+
+    /** Left sheet: sort, show (all, favorites, installed), format (Flash, HTML5) and view mode. */
+    private void openFilterSheet() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 16);
+        l.setPadding(p, Ui.dp(this, 20), p, p);
+        l.addView(Ui.titleView(this, getString(R.string.sort_and_filter)));
+        View first = choiceSection(l, getString(R.string.sort_by), sortNames(), SORT_KEYS, Prefs.sortOrder(this), k -> {
+            Prefs.setSortOrder(this, k);
+            Library.sortGames(this, allGames);
+            Library.sortGames(this, storeGames);
+            applyFilter();
+        });
+        choiceSection(l, getString(R.string.filter_show),
+                new String[]{getString(R.string.tab_all), getString(R.string.tab_favorites), getString(R.string.filter_installed)},
+                new String[]{"all", "favorites", "installed"}, showFilter(), k -> setFilter("mostrar", k));
+        choiceSection(l, getString(R.string.filter_format), new String[]{getString(R.string.tab_all), "Flash", "HTML5"},
+                new String[]{"all", "flash", "html5"}, formatFilter(), k -> setFilter("formato", k));
+        choiceSection(l, getString(R.string.view_mode), viewNames(), VIEW_KEYS, Prefs.gridMode(this), k -> {
+            Prefs.setGridMode(this, k);
+            applyViewMode();
+        });
+        sideSheet(l, true);
+        if (first != null) first.post(first::requestFocus);
+    }
+
+    private void setFilter(String pref, String value) {
+        Prefs.sp(this).edit().putString(pref, value).apply();
+        if (tab.equals("discover")) selectTab("library");   // Discover is not filtered: show the filtered library
+        else applyFilter();
+    }
+
+    /** Right sheet: add games, settings, help, about. */
+    private void openDrawer() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setBackgroundColor(Ui.SURFACE);
@@ -315,14 +400,17 @@ public class MainActivity extends BaseActivity {
         names.addView(Ui.textView(this, version, 13, Ui.TEXT2));
         headers.addView(names);
         l.addView(headers);
-        String[][] items = {{getString(R.string.settings), ""}, {getString(R.string.game_folders), "folders"},
+        android.app.Dialog[] sheet = new android.app.Dialog[1];
+        String[][] items = {{getString(R.string.add_games), "add"}, {getString(R.string.settings), ""},
+                {getString(R.string.game_folders), "folders"},
                 {getString(R.string.controls), "controls"}, {getString(R.string.saves_storage), "saves"},
                 {getString(R.string.download_by_url), "url"}, {getString(R.string.help), "help"}, {getString(R.string.about), "about"}};
         View firstItem = null;
         for (String[] it : items) {
             LinearLayout row = Ui.row(this, it[0], null, null, v -> {
-                d.dismiss();
-                if (it[1].equals("url")) startActivity(new Intent(this, DownloadActivity.class));
+                sheet[0].dismiss();
+                if (it[1].equals("add")) showAddDialog();
+                else if (it[1].equals("url")) startActivity(new Intent(this, DownloadActivity.class));
                 else if (it[1].equals("help")) showHelp();
                 else {
                     Intent i = new Intent(this, SettingsActivity.class);
@@ -333,22 +421,7 @@ public class MainActivity extends BaseActivity {
             l.addView(row);
             if (firstItem == null) firstItem = row;
         }
-        ScrollView s = new ScrollView(this);
-        s.setFocusable(false);
-        s.addView(l);
-        s.setBackgroundColor(Ui.SURFACE);
-        d.setContentView(s);
-        android.view.Window w = d.getWindow();
-        if (w != null) {
-            w.setLayout(Math.min(Ui.dp(this, 320), getResources().getDisplayMetrics().widthPixels * 85 / 100), -1);
-            w.setGravity(Gravity.START);
-            w.setDimAmount(0.6f);
-            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        }
-        s.setTranslationX(-Ui.dp(this, 320));
-        s.animate().translationX(0).setDuration(180).start();
-        d.setCanceledOnTouchOutside(true);
-        d.show();
+        sheet[0] = sideSheet(l, false);
         final View f = firstItem;
         if (f != null) f.post(f::requestFocus);
     }
@@ -424,6 +497,7 @@ public class MainActivity extends BaseActivity {
                 Library.Game g = installed.get(e.id);
                 store.add(g != null ? g : new Library.Game(Flashpoint.file(this, e.id), e));
             }
+            Library.sortGames(this, store);
             ui.post(() -> {
                 if (thisLoad != loadGen) return;
                 allGames = l;
@@ -452,7 +526,7 @@ public class MainActivity extends BaseActivity {
         visibleGames.clear();
         boolean store = tab.equals("flashpoint");
         for (Library.Game j : store ? storeGames : allGames) {
-            if ((store || inTab(j, tab)) && (q.isEmpty() || j.searchKey.contains(q))) visibleGames.add(j);
+            if (matches(j) && (q.isEmpty() || j.searchKey.contains(q))) visibleGames.add(j);
         }
         adapter.notifyDataSetChanged();
         grid.setVisibility(desc ? View.GONE : View.VISIBLE);
@@ -463,7 +537,7 @@ public class MainActivity extends BaseActivity {
                     ? getString(R.string.empty_no_games) : getString(R.string.empty_no_files));
             emptyView.setVisibility(View.VISIBLE);
         } else if (!desc && visibleGames.isEmpty()) {
-            emptyView.setText(getString(!q.isEmpty() ? R.string.nothing_found : tab.equals("favorites")
+            emptyView.setText(getString(!q.isEmpty() ? R.string.nothing_found : showFilter().equals("favorites")
                     ? R.string.empty_no_favorites : R.string.empty_tab));
             emptyView.setVisibility(View.VISIBLE);
         } else {
@@ -594,7 +668,7 @@ public class MainActivity extends BaseActivity {
                 startActivity(new Intent(this, SettingsActivity.class));
                 break;
             case android.view.KeyEvent.KEYCODE_BUTTON_SELECT:
-                showFilterDialog();
+                openFilterSheet();
                 break;
             default: {
                 // L1/R1: previous/next tab
@@ -620,42 +694,6 @@ public class MainActivity extends BaseActivity {
     }
 
     // ---------------------------------------------------------------- menus
-
-    private void showFilterDialog() {
-        String[] orderNames = sortNames();
-        String[] orderKeys = {"az", "za", "recentes", "novos"};
-        String[] modeNames = viewNames();
-        String[] modeKeys = {"grande", "pequena", "lista"};
-        int io = Math.max(0, java.util.Arrays.asList(orderKeys).indexOf(Prefs.sortOrder(this)));
-        int im = Math.max(0, java.util.Arrays.asList(modeKeys).indexOf(Prefs.gridMode(this)));
-        String[] op = {getString(R.string.sort_line, orderNames[io]), getString(R.string.view_line, modeNames[im])};
-        Ui.dialog(this).setTitle(R.string.sort_and_view).setItems(op, (d, w) -> {
-            if (w == 0) chooseSortOrder(); else chooseViewMode();
-        }).show();
-    }
-
-    private void chooseViewMode() {
-        final String[] optionKeys = {"grande", "pequena", "lista"};
-        String[] names = viewNames();
-        int current = java.util.Arrays.asList(optionKeys).indexOf(Prefs.gridMode(this));
-        Ui.dialog(this).setTitle(R.string.view_mode).setSingleChoiceItems(names, current, (d, w) -> {
-            Prefs.setGridMode(this, optionKeys[w]);
-            applyViewMode();
-            d.dismiss();
-        }).show();
-    }
-
-    private void chooseSortOrder() {
-        final String[] optionKeys = {"az", "za", "recentes", "novos"};
-        String[] names = sortNames();
-        int current = java.util.Arrays.asList(optionKeys).indexOf(Prefs.sortOrder(this));
-        Ui.dialog(this).setTitle(R.string.sort_by).setSingleChoiceItems(names, current, (d, w) -> {
-            Prefs.setSortOrder(this, optionKeys[w]);
-            Library.sortGames(this, allGames);
-            applyFilter();
-            d.dismiss();
-        }).show();
-    }
 
     private String[] sortNames() {
         return new String[]{getString(R.string.sort_name_az), getString(R.string.sort_name_za), getString(R.string.sort_recent),
@@ -801,14 +839,17 @@ public class MainActivity extends BaseActivity {
             final String k = j.file.getPath();
             gameKey = k;
             initialLetter.setText(j.title.isEmpty() ? "?" : j.title.substring(0, 1).toUpperCase());
+            // Flashpoint logos are wide: whole logo on a plain background instead of a crop
+            img.setScaleType(j.fpId != null ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
             Bitmap b = covers.get(k);
             img.setImageBitmap(b);
+            initialLetter.setTextColor(b != null ? 0 : Ui.ACCENT);
             if (b != null) return;
             executor.execute(() -> {
                 Bitmap bm = Library.cover(MainActivity.this, j, 320);
                 if (bm == null) return;
                 covers.put(k, bm);
-                ui.post(() -> { if (k.equals(gameKey)) img.setImageBitmap(bm); });
+                ui.post(() -> { if (k.equals(gameKey)) { img.setImageBitmap(bm); initialLetter.setTextColor(0); } });
             });
         }
     }
