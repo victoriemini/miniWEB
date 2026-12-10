@@ -14,6 +14,10 @@ The sqlite file is not updated often (the one from 2024 points to zips that were
 launcher syncs from): new data packs, edited, new and deleted games.
 --skip leaves out the games listed in a file (one id per line, "#" comments): zips missing from the download server
 (tools/flashpoint_unavailable.txt).
+Each game gets "franchises": its tags in the "copyright" category (Adventure Time, Ben 10...), and "franchiseAliases":
+the other names of those tags (Billy & Mandy for Grim & Evil, Pokemon...), from tags.json in the updates folder (current
+FPFSS tags) or else from the sqlite. Flashpoint moved the franchise out of many titles
+("Adventure Time: Fight-O-Sphere" became "Fight-O-Sphere"); the app's search matches it here.
 """
 import json
 import os
@@ -37,7 +41,7 @@ def apply_updates(games, folder, excluded):
     """Applies the FPFSS pages in folder to games (dict id -> entry). excluded: ids the sqlite marks broken/extreme."""
     stats = {"updated": 0, "zip_changed": 0, "added": 0, "removed": 0}
     for name in sorted(os.listdir(folder)):
-        if not name.endswith(".json"):
+        if not (name.startswith("page-") and name.endswith(".json")):
             continue
         with open(os.path.join(folder, name), encoding="utf-8") as f:
             page = json.load(f)
@@ -81,6 +85,36 @@ def apply_updates(games, folder, excluded):
                     stats["zip_changed"] += 1
             games[gid] = e
     return stats
+
+
+def franchise_names(con, updates):
+    """Copyright-category tags: lower-cased name or alias -> (tag name, all its names). FPFSS tags.json if present
+    (current tags), else the sqlite."""
+    path = os.path.join(updates, "tags.json") if updates else None
+    groups = []
+    if path and os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            tags = json.load(f)["tags"]
+        for t in tags:
+            if t.get("category") == "copyright" and not t.get("Deleted"):
+                names = [t["name"].strip()] + [a.strip() for a in (t.get("aliases") or "").split(";") if a.strip()]
+                groups.append((t["name"].strip(), names))
+    else:
+        by_tag = {}
+        for tid, name, primary in con.execute(
+                "SELECT t.id, a.name, a.id = t.primaryAliasId FROM tag_alias a JOIN tag t ON t.id = a.tagId"
+                " JOIN tag_category c ON c.id = t.categoryId WHERE c.name = 'copyright'"):
+            g = by_tag.setdefault(tid, [None, []])
+            g[1].append(name.strip())
+            if primary:
+                g[0] = name.strip()
+        groups = [(g[0] or g[1][0], g[1]) for g in by_tag.values()]
+    out = {}
+    for name, names in groups:
+        uniq = list(dict.fromkeys(names))
+        for n in uniq:
+            out[n.lower()] = (name, uniq)
+    return out
 
 
 def epoch_ms(iso):
@@ -138,6 +172,14 @@ def main():
         stats = apply_updates(by_id, updates, excluded)
         games = sorted(by_id.values(), key=lambda e: (e["title"].lower(), e["id"]))
     games = [e for e in games if e["id"] not in skip]
+    franchises = franchise_names(con, updates)
+    for e in games:
+        fr = [t for t in (e.get("tags") or "").split("; ") if t.strip().lower() in franchises]
+        if fr:
+            e["franchises"] = "; ".join(fr)   # shown as tags; the search also matches the other names below
+            other = [n for t in fr for n in franchises[t.strip().lower()][1] if n.lower() not in {x.lower() for x in fr}]
+            if other:
+                e["franchiseAliases"] = "; ".join(dict.fromkeys(other))
     db_date = datetime.fromtimestamp(os.path.getmtime(db), timezone.utc).strftime("%Y-%m-%d")
     data = {"source": "Flashpoint Archive (flashpointarchive.org)", "database": os.path.basename(db),
             "built": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "databaseFileDate": db_date,
@@ -147,7 +189,7 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(json.dumps({"games": len(games), "bytes": os.path.getsize(out), "out": os.path.abspath(out), "updates": stats}))
+    print(json.dumps({"games": len(games), "withFranchise": sum(1 for e in games if "franchises" in e), "bytes": os.path.getsize(out), "out": os.path.abspath(out), "updates": stats}))
 
 
 if __name__ == "__main__":

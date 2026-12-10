@@ -40,7 +40,7 @@ final class Flashpoint {
 
     static final class Entry {
         final String id, title, url, sha256, developer, publisher, series, date, language, description, status, tags,
-                notes, alternateTitles, playMode;
+                notes, alternateTitles, playMode, franchises, franchiseAliases;
         final long zip, size;
 
         Entry(JSONObject o) {
@@ -61,9 +61,15 @@ final class Flashpoint {
             notes = o.optString("notes");
             alternateTitles = o.optString("alternateTitles");
             playMode = o.optString("playMode");
+            franchises = o.optString("franchises");
+            franchiseAliases = o.optString("franchiseAliases");
         }
 
         String gameKey() { return KEY_PREFIX + id; }
+
+        /** What the library search matches besides the title: other titles and franchises (Flashpoint took the
+         *  franchise out of many titles, "Adventure Time: Fight-O-Sphere" became "Fight-O-Sphere"). */
+        String searchText() { return title + "\n" + alternateTitles + "\n" + franchises + "\n" + franchiseAliases; }
 
         String downloadUrl() { return DOWNLOAD + id + "-" + zip + ".zip"; }
     }

@@ -34,7 +34,8 @@ final class Library {
         final String title;    // before the first " (" or " ["
         final String tags; // the rest: (BR) [gameJAM] ...
         final boolean loose;
-        final String searchKey;
+        final String searchKey;   // sort key
+        final String findKey;     // what the search matches (title, other titles, franchises)
         final String fpId;      // Flashpoint catalog id (installed or not), or null
 
         boolean flash() { return fpId != null || GameId.isSwf(file); }
@@ -48,6 +49,7 @@ final class Library {
             title = e.title;
             tags = "";
             searchKey = normalize(e.title);
+            findKey = normalize(e.searchText());
             fpId = e.id;
         }
 
@@ -61,6 +63,8 @@ final class Library {
             tags = k > 0 ? name.substring(k).trim() : "";
             searchKey = normalize(name);
             fpId = gameKey.startsWith(Flashpoint.KEY_PREFIX) ? gameKey.substring(Flashpoint.KEY_PREFIX.length()) : null;
+            Flashpoint.Entry e = fpId != null ? Flashpoint.find(c, fpId) : null;
+            findKey = e != null ? searchKey + "\n" + normalize(e.searchText()) : searchKey;
         }
     }
 

@@ -15,6 +15,7 @@
     <string name="allow_file_access">Permitir acesso aos arquivos</string>
     <string name="allow_file_access_list">Permitir acesso aos arquivos para listar os jogos</string>
     <string name="alternate_titles">Outros títulos</string>
+    <string name="franchises">Franquias</string>
     <string name="app_default">Padrão do app</string>
     <string name="app_default_named">Padrão do app (%1$s)</string>
     <string name="auto_on_flash">Automático (ligado em jogos Flash)</string>

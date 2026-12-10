@@ -15,6 +15,7 @@
     <string name="allow_file_access">Allow file access</string>
     <string name="allow_file_access_list">Allow file access to list your games</string>
     <string name="alternate_titles">Other titles</string>
+    <string name="franchises">Franchises</string>
     <string name="app_default">App default</string>
     <string name="app_default_named">App default (%1$s)</string>
     <string name="auto_on_flash">Automatic (on for Flash games)</string>

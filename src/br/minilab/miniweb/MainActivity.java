@@ -527,7 +527,7 @@ public class MainActivity extends BaseActivity {
         visibleGames.clear();
         boolean store = tab.equals("flashpoint");
         for (Library.Game j : store ? storeGames : allGames) {
-            if (matches(j) && (q.isEmpty() || j.searchKey.contains(q))) visibleGames.add(j);
+            if (matches(j) && (q.isEmpty() || j.findKey.contains(q))) visibleGames.add(j);
         }
         adapter.notifyDataSetChanged();
         grid.setVisibility(desc ? View.GONE : View.VISIBLE);

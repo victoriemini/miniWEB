@@ -4,6 +4,12 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.16
+
+- Busca: encontra os jogos do Flashpoint também pelo nome da franquia, mesmo quando ela não está no título (o Flashpoint tirou a franquia de muitos nomes em 2025: "Adventure Time: Fight-O-Sphere" virou "Fight-O-Sphere"). Vale para jogos com várias franquias e para os outros nomes delas ("Billy & Mandy", "Pokemon", "PPG").
+- Página do jogo: nova linha "Franquias".
+- Os nomes exibidos continuam os do Flashpoint.
+
 ## 0.15.15
 
 - Fight-O-Sphere: a tela de carregamento da Cartoon Network (cinza, com LOADING, a barra e o logo CN) agora preenche a tela inteira, de 16:9 até 1:1 e em retrato, sem faixas pretas. O fundo pontilhado e a faixa diagonal crescem; LOADING, a barra e o logo continuam do tamanho original, no centro.
