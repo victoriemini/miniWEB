@@ -120,6 +120,12 @@
         return [];
     }
 
+    // the on-screen gamepad follows the screen (touchPad.states in patch.json; app 0.15.24+, MiniWebPad.padState)
+    var PAD = {title: 'a', story: 'a', levelintro: 'a', final: 'a', levels: 'row', win: 'row', lose: 'row',
+        menu: 'pause', help: 'pause', quit: 'pause', game: 'game'};
+    function padFor(name) {
+        if (PAD[name] && bridge && bridge.padState) { try { bridge.padState(PAD[name]); } catch (e) { } }
+    }
     function setScene(name, sub) {
         if (P.scene === name) return;
         if (P.scene === 'levels') lastLevel = P.sel;
@@ -130,6 +136,7 @@
         // back on the new screen's first button once it is open (screenReady) and, for the level intro, loaded
         P.opened = false; P.loaded = !(sc && sc.wait); P.ready = false;
         if (bridge && bridge.scene) { try { bridge.scene(name, !!sc); } catch (e) { } }
+        padFor(name);
         setTimeout(function () { if (P.scene === name && !P.ready) place(); }, 180);
         // fallback: screens opened without the game's Screen class (the pause menu's pages) have no screenReady
         setTimeout(function () { if (P.scene === name && !P.opened) { P.opened = true; readyCheck(); } }, (sub || (sc && sc.sub)) ? 450 : 2500);

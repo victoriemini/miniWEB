@@ -57,6 +57,12 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 - `touchPad` (app 0.15.19, commit `5e8a8ef`): o gamepad na tela daquele jogo; sem ele, vale o layout padrão (`assets/pad/default.json`, cujo `_doc` explica o formato).
   - `landscape` e `portrait` têm `area` (`screen`, ou `belowGame` em retrato, a área livre embaixo do quadrado 1:1) e `controls`.
   - Tipos: `dpad`, `abxy`, `button` (`shape` round com `r`, ou rect com `w`/`h`). Chaves: A B X Y L1 R1 L2 R2 START SELECT MENU (MENU abre a pausa do miniWEB).
+  - Estados por tela (app 0.15.24): `touchPad.states = {nome: {show: [teclas | "DPAD"], send: {...}, icons: {tecla: ícone}}}` e `touchPad.state` = estado inicial. O `patch.js` troca com `MiniWebPad.padState(nome)` a cada tela.
+    - O que fica fora de `show` some em 150 ms, depois que o dedo solta.
+    - `send` do estado substitui o geral; `{}` desliga o remapeamento.
+    - O D-pad não tem ícone. Um botão sem ícone mostra a letra.
+    - Ícones: Tabler Icons (MIT), outline. Os do app ficam em `assets/pad/icons/` (21 de base: check, x, arrow-back-up, player-pause, menu-2, arrow-big-up/down, sword, swords, shield, run, jump-rope, bolt, flame, bomb, target-arrow, hand-grab, hand-stop, bow, axe, hammer). Os do pacote, em `<pacote>/icons/<nome>.svg`, vencem os do app. Mais ícones: `tools/pad-icons.sh nome...` (`TABLER_DIR` = cópia local).
+    - Padrão usado: só A (✓) em telas de um botão; D-pad + A em escolhas; D-pad + A (✓) + B (voltar, `send: {}`) em menus; tudo com ícones de ação na fase. Exemplo: Fight-O-Sphere (`PAD` e `padFor` no `patch.js`).
   - Posição: `anchor` (tl t tr l c r bl b br) e `x`, `y` em unidades do menor lado da área, medidos para dentro.
   - `send` faz um botão agir como outro, ex.: `{"B": "DPAD_UP"}` (aceita as chaves e DPAD_UP/DOWN/LEFT/RIGHT).
   - Exemplo: Fight-O-Sphere, só D-pad, A e B (B = pular); sem MENU, a pausa fica no voltar do Android.
