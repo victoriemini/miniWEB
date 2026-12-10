@@ -4,6 +4,10 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.15
+
+- Fight-O-Sphere: a tela de carregamento da Cartoon Network (cinza, com LOADING, a barra e o logo CN) agora preenche a tela inteira, de 16:9 até 1:1 e em retrato, sem faixas pretas. O fundo pontilhado e a faixa diagonal crescem; LOADING, a barra e o logo continuam do tamanho original, no centro.
+
 ## 0.15.14
 
 - Retrato: o jogo desce um pouco a partir do topo, abaixo do recorte da câmera de selfie quando o aparelho tem um, para nada ficar escondido atrás dele.

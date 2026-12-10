@@ -1422,5 +1422,39 @@
   "method": "ready",
   "event": "screenReady",
   "note": "a screen finished its opening transition: the navigation cursor comes back on its first button"
+ },
+ {
+  "class": "\\.PreloadCNGraphicLoaderStates$",
+  "method": "getLoaderScreen",
+  "patch": "responsive",
+  "code": [
+   "getlocal0",
+   [
+    "getproperty",
+    "@stage"
+   ],
+   [
+    "iffalse",
+    "skip"
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "@stage"
+   ],
+   [
+    "pushstring",
+    "noScale"
+   ],
+   [
+    "setproperty",
+    "scaleMode"
+   ],
+   [
+    "label",
+    "skip"
+   ]
+  ],
+  "note": "the game sets StageScaleMode.NO_SCALE only after its preloader, and Ruffle letterboxes a SHOW_ALL stage: set it when the loader screen is created (the CN preloader keeps the stage in a slot), so the loading screen (preload.swf, background grown by grow.py) fills the stage too"
  }
 ]

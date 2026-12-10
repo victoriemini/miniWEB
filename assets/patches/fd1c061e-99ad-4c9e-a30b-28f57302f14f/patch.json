@@ -9,6 +9,7 @@
   "script": "patch.js",
   "files": [
     {"path": "CNAdventureTime4.swf", "swfpatch": "CNAdventureTime4.swfpatch"},
+    {"path": "preload.swf", "swfpatch": "preload.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey"},
     {"path": "main.swf", "swfpatch": "main-hang.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main-keys-hang.swfpatch", "option": "responsive"},
