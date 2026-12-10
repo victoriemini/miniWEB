@@ -114,6 +114,9 @@ public class PlayerActivity extends Activity {
 
     // stick cursor (mouse games, like almost every Flash game)
     private volatile boolean cursorEnabled = false;
+    // pack "cursorHidden": cursorAt still points (real hover moves) but the cursor is never drawn, the right stick
+    // does not move it and R2 does not click; the selected button shows by its own hover state
+    private volatile boolean cursorHidden = false;
     private volatile float safeTop = 0;   // CSS px of the screen's top hidden by a camera cutout
     private View cursor;
     private float cx = -1, cy = -1;
@@ -965,6 +968,7 @@ public class PlayerActivity extends Activity {
         }
         stickKeys = pk != null && pk.json.optBoolean("stickKeys");
         l2Cursor = pk != null && pk.json.optBoolean("l2Cursor");
+        cursorHidden = pk != null && pk.json.optBoolean("cursorHidden");
         String space = null;
         for (String b : Controls.BUTTONS) {
             Integer k = map.get(buttonCode(b));
@@ -1712,7 +1716,7 @@ public class PlayerActivity extends Activity {
                 cy = Math.max(0, Math.min(web.getHeight() - 1, y * d));
                 cursorFree = false;
                 placeCursor();
-                cursor.setVisibility(View.VISIBLE);
+                if (!cursorHidden) cursor.setVisibility(View.VISIBLE);
                 ui.removeCallbacks(hideCursor);
                 // Chromium drops a move to the same point, and the game only checks what is under the mouse when it
                 // moves: a 1 px step first, so a button that just appeared under the cursor lights up
@@ -1926,7 +1930,7 @@ public class PlayerActivity extends Activity {
                 key = keyboard.get(c);
             }
             // cursor: A clicks (if the profile does not use A), R2 always clicks
-            if (cursorEnabled && e.getRepeatCount() == 0 && e.getAction() != KeyEvent.ACTION_MULTIPLE
+            if (cursorEnabled && !cursorHidden && e.getRepeatCount() == 0 && e.getAction() != KeyEvent.ACTION_MULTIPLE
                     && ((c == KeyEvent.KEYCODE_BUTTON_A && key == null) || c == KeyEvent.KEYCODE_BUTTON_R2)) {
                 click(pressed);
                 return true;
@@ -1973,7 +1977,7 @@ public class PlayerActivity extends Activity {
             applyHat(e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
             if (stickKeys || patchNav()) applyStick();
             if (l2Cursor && l2Held()) kickCursor();
-            if (cursorEnabled) {
+            if (cursorEnabled && !cursorHidden) {
                 boolean g = axisButtons[7] > 0.5f;   // analog R2
                 if (g != triggerClick) { triggerClick = g; click(g); }
                 if (cursorAxisX() != 0 || cursorAxisY() != 0) {
@@ -2183,7 +2187,7 @@ public class PlayerActivity extends Activity {
 
     /** Starts the cursor movement if a cursor axis is tilted (also the D-pad while L2 is held). */
     private void kickCursor() {
-        if (!cursorEnabled || paused || !gameRunning || (cursorAxisX() == 0 && cursorAxisY() == 0)) return;
+        if (!cursorEnabled || cursorHidden || paused || !gameRunning || (cursorAxisX() == 0 && cursorAxisY() == 0)) return;
         showCursor();
         if (!cursorMoving) { cursorMoving = true; lastFrame = 0; ui.post(cursorMover); }
     }
@@ -2237,7 +2241,7 @@ public class PlayerActivity extends Activity {
         }
         if (patchNav()) {
             if (patchMenu) {
-                if (c == KeyEvent.KEYCODE_BUTTON_R2 && cursorEnabled) return false;
+                if (c == KeyEvent.KEYCODE_BUTTON_R2 && cursorEnabled && !cursorHidden) return false;
                 String a = dpadAction(c);
                 if (c == KeyEvent.KEYCODE_BUTTON_A) a = "ok";
                 else if (c == KeyEvent.KEYCODE_BUTTON_B) a = "back";
@@ -2389,7 +2393,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void showCursor() {
-        if (!cursorEnabled || paused || !gameRunning) return;
+        if (!cursorEnabled || cursorHidden || paused || !gameRunning) return;
         if (cx < 0) { cx = web.getWidth() / 2f; cy = web.getHeight() / 2f; placeCursor(); }
         cursor.setVisibility(View.VISIBLE);
         ui.removeCallbacks(hideCursor);

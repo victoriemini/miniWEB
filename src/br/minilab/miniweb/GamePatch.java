@@ -30,7 +30,8 @@ import java.util.zip.Inflater;
  * inputs?}] (inputs: input modes, as InputDevices, the file applies in; the mode when the game opens counts),
  * gameTouch {gamepad|touch|keyboard: bool} (whether a finger on the game reaches it in that mode; default true),
  * touchPad (the game's on-screen gamepad, see VirtualPad),
- * keyboard {button: key} (the pack's controller profile), turbo {button: key}, stickKeys, l2Cursor,
+ * keyboard {button: key} (the pack's controller profile), turbo {button: key}, stickKeys, l2Cursor, cursorHidden
+ * (cursorAt points with real hover moves but the app's cursor is never drawn; right stick and R2 do nothing),
  * cheats [{type: toggle|action, call, label{pt,en}, scene?}], script (JavaScript file run in the Flash page).
  */
 final class GamePatch {
