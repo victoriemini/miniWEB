@@ -60,6 +60,7 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
   - Posição: `anchor` (tl t tr l c r bl b br) e `x`, `y` em unidades do menor lado da área, medidos para dentro.
   - `send` faz um botão agir como outro, ex.: `{"B": "DPAD_UP"}` (aceita as chaves e DPAD_UP/DOWN/LEFT/RIGHT).
   - Exemplo: Fight-O-Sphere, só D-pad, A e B (B = pular); sem MENU, a pausa fica no voltar do Android.
+- Hover sem mouse: um gancho registra `mwHover(x, y, "rollOver"|"rollOut")`, que pega o objeto do topo em `stage.getObjectsUnderPoint` e dispara nele um `MouseEvent` que borbulha até o botão. O `patch.js` acende o botão selecionado (centro, em coordenadas do quadro = palco) e apaga o anterior. Não depende do cursor do app nem de eventos de mouse reais. Fight-O-Sphere 0.15.23 (`gameHover` no `patch.js`); o cursor do app fica só de reserva.
 - `cursorHidden: true` (app 0.15.22, commit `ccad409`): o `cursorAt` continua mandando o mouse até o botão (hover real), mas o cursor do app nunca aparece, e o analógico direito e o R2 não movem nem clicam. Use quando a navegação do pacote já mostra a seleção pelo hover (Fight-O-Sphere, com `l2Cursor: false`).
 - `cheats` aparecem no menu de pausa do miniWEB e chamam callbacks injetados no jogo (`scene`: só ativos naquela cena).
 - `script` (`patch.js`) roda na página do Flash. Opções chegam em `window.__mwPatchOpts`; a ponte do app é `window.MiniWebPad` (`scene`, `cursorAt`, `cursorHand`, `safeTop`, toque real).
@@ -82,6 +83,7 @@ Lista de ganchos; `class` é regex sobre o nome completo da classe, `method` é 
   - nome + nº de argumentos: `["callproperty", "f", 1]`, `["callpropvoid", "f", 0]`, `["constructprop", "flash.events::Event", 1]`;
   - valores: `["pushbyte", -2]`, `["pushshort", 400]`, `["pushstring", "noScale"]`, `["newarray", 0]`, `["getlocal", 4]`, `["setlocal", 4]`;
   - desvios: `["iffalse", "L"]`, `iftrue`, `jump`, `iflt`, `ifgt`, `ifne`, e o alvo `["label", "L"]`.
+  - funções novas: `"functions": {"hover": {"params": 3, "locals": 4, "code": [...]}}` no gancho e `["newfunction", "hover"]` no `code` (cria a função, que guarda o escopo do método). Uso típico: `ExternalInterface.addCallback("mwHover", função)`, para o JS chamar código que o jogo não tem. Dentro dela: `getlocal1..3` = argumentos, `pushundefined`. Exemplo: Fight-O-Sphere, `mwHover` em `GameEngine.showTC`.
   - `"@nome"` = membro da própria classe pelo multiname do traço (obrigatório para slots privados/protegidos, ex.: `@assetId`, `@stage`).
   - O código entra depois de `getlocal0; pushscope`. Termine sem deixar nada na pilha (ou com `returnvoid` se for substituir o método).
 - O campo `patch` só documenta a qual opção o gancho pertence; o arquivo inteiro vira um `.swfpatch`.

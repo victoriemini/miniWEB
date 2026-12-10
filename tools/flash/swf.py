@@ -76,7 +76,7 @@ def parse_abc(b):
             q = a.u30(); c = a.u30(); a.mn.append(('G', q, [a.u30() for _ in range(c)]))
         else: raise ValueError('mn kind %x' % k)
     a.cpool_end = a.o
-    n = a.u30(); a.methods = []
+    n = a.u30(); a.methods = []; a.methods_first = a.o
     for _ in range(n):
         pc = a.u30(); rt = a.u30(); pts = [a.u30() for _ in range(pc)]; nm = a.u30(); fl = b[a.o]; a.o += 1
         if fl & 8:
@@ -84,6 +84,7 @@ def parse_abc(b):
         if fl & 0x80:
             for _ in range(pc): a.u30()
         a.methods.append(dict(name=a.strs[nm] if nm else "", params=pc, ptypes=pts, body=None))
+    a.methods_end = a.o
     n = a.u30()
     for _ in range(n):
         a.u30()
@@ -98,7 +99,8 @@ def parse_abc(b):
     for _ in range(n): ci = a.u30(); a.cls.append(dict(cinit=ci, traits=read_traits(a)))
     n = a.u30(); a.scripts = []
     for _ in range(n): si = a.u30(); a.scripts.append(dict(init=si, traits=read_traits(a)))
-    n = a.u30()
+    a.bodies_count_at = a.o
+    n = a.u30(); a.bodies_first = a.o
     a.bodies = {}
     for _ in range(n):
         bstart = a.o

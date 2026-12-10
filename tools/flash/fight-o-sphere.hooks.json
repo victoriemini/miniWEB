@@ -1456,5 +1456,100 @@
    ]
   ],
   "note": "the game sets StageScaleMode.NO_SCALE only after its preloader, and Ruffle letterboxes a SHOW_ALL stage: set it when the loader screen is created (the CN preloader keeps the stage in a slot), so the loading screen (preload.swf, background grown by grow.py) fills the stage too"
+ },
+ {
+  "class": "\\.GameEngine$",
+  "method": "showTC",
+  "note": "mwHover(x, y, type): sends a bubbling MouseEvent (rollOver/rollOut) to the topmost object at a stage point, so the button under it shows its hover state without moving the mouse",
+  "functions": {
+   "hover": {
+    "params": 3,
+    "locals": 4,
+    "code": [
+     [
+      "getlex",
+      "net.yamago.system::Config"
+     ],
+     [
+      "getproperty",
+      "stage"
+     ],
+     [
+      "getproperty",
+      "stage"
+     ],
+     [
+      "findpropstrict",
+      "flash.geom::Point"
+     ],
+     "getlocal1",
+     "getlocal2",
+     [
+      "constructprop",
+      "flash.geom::Point",
+      2
+     ],
+     [
+      "callproperty",
+      "getObjectsUnderPoint",
+      1
+     ],
+     [
+      "callproperty",
+      "pop",
+      0
+     ],
+     "dup",
+     [
+      "iffalse",
+      "none"
+     ],
+     [
+      "findpropstrict",
+      "flash.events::MouseEvent"
+     ],
+     "getlocal3",
+     "pushtrue",
+     [
+      "constructprop",
+      "flash.events::MouseEvent",
+      2
+     ],
+     [
+      "callpropvoid",
+      "dispatchEvent",
+      1
+     ],
+     "pushtrue",
+     "returnvalue",
+     [
+      "label",
+      "none"
+     ],
+     "pop",
+     "pushfalse",
+     "returnvalue"
+    ]
+   }
+  },
+  "code": [
+   [
+    "getlex",
+    "flash.external::ExternalInterface"
+   ],
+   [
+    "pushstring",
+    "mwHover"
+   ],
+   [
+    "newfunction",
+    "hover"
+   ],
+   [
+    "callpropvoid",
+    "addCallback",
+    2
+   ]
+  ]
  }
 ]

@@ -27,6 +27,8 @@ Conhecimento tirado do Fight-O-Sphere (`fd1c061e-99ad-4c9e-a30b-28f57302f14f`, *
 | Save | SharedObject `CN_<Jogo>_STANDALONE`; forçar `flush` em `ALocalUser.updateProp` |
 | Posicionar GUI | `GUIContainer.added` (slot privado `assetId` = id da tela no `GUI_structure.xml`) |
 | Escala do palco | o documento liga `StageScaleMode.NO_SCALE` só depois do carregamento; ligar antes em `PreloadCNGraphicLoaderStates.getLoaderScreen` |
+| Hover dos botões | `net.yamago.gui.assets.YamzButton`: `ROLL_OVER` → `askOver`, `ROLL_OUT` → `askUp` (estados por rótulo). Um `MouseEvent` de rollOver que borbulha a partir de qualquer filho acende o botão: gancho `mwHover` |
+| Palco | `net.yamago.system::Config.stage.stage` (estático) |
 | Placar | `Hud.updateVolume` serve para reposicionar o HUD ao mudar o tamanho |
 
 ## Tela responsiva neste motor

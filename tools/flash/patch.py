@@ -79,12 +79,12 @@ def hook_code(pool, event, args):
 OPS0 = {'getlocal0': 0xd0, 'getlocal1': 0xd1, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
         'divide': 0xa3, 'returnvalue': 0x48, 'returnvoid': 0x47, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
         'convert_d': 0x75, 'convert_s': 0x70, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad,
-        'oplabel': 0x09}   # oplabel: the AVM2 'label' instruction, required where a backward jump lands
+        'oplabel': 0x09, 'getlocal2': 0xd2, 'getlocal3': 0xd3, 'pushundefined': 0x21}   # oplabel: the AVM2 'label' instruction, required where a backward jump lands
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
 OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f, 'constructprop': 0x4a}
 OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17, 'ifne': 0x14}
 
-def assemble(pool, ops, traitmn=None):
+def assemble(pool, ops, traitmn=None, funcs=None):
     """Tiny AVM2 assembler: ops like "getlocal0", ["getproperty", "stage"], ["getlex", "pkg::Name"],
     ["callproperty", "name", n], ["pushshort", 400], ["pushbyte", -2], ["getlocal", 4], ["setlocal", 4],
     ["iffalse", "L1"], ["label", "L1"]. A hook's "locals": n makes room for local registers up to n - 1.
@@ -106,6 +106,7 @@ def assemble(pool, ops, traitmn=None):
         elif k == 'getlocal': out.append(0x62); out += u30(op[1])
         elif k == 'setlocal': out.append(0x63); out += u30(op[1])
         elif k in OPSJ: out.append(OPSJ[k]); fix.append((len(out), op[1])); out += b'\0\0\0'
+        elif k == 'newfunction': out.append(0x40); out += u30(funcs[op[1]])   # a function from the hook's "functions"
         elif k == 'label': labels[op[1]] = len(out)
         else: raise ValueError('op ' + k)
     for at, lb in fix:
@@ -113,7 +114,7 @@ def assemble(pool, ops, traitmn=None):
     return bytes(out), 12
 
 def patch_abc(a, hooks, log):
-    pool = Pool(a); edits = {}; locs = {}   # locs: method -> local registers the injected code needs
+    pool = Pool(a); edits = {}; locs = {}; newfn = []   # newfn: (params, code, stack, locals, scope depth)   # locs: method -> local registers the injected code needs
     for i, cname, sup in swf.classes(a):
         ins = a.inst[i]
         ms = [('<init>', ins['iinit'])] + [(swf.mname(a, t[1]), t[2]) for t in ins['traits'] if t[0] in ('method', 'getter', 'setter')]
@@ -123,7 +124,13 @@ def patch_abc(a, hooks, log):
                 if re.search(h['class'], cname) and re.fullmatch(h['method'], mn) and mi in a.bodies:
                     if 'code' in h:
                         traitmn = {swf.mname(a, t[1]): t[1] for t in ins['traits']}
-                        c, stk = assemble(pool, h['code'], traitmn); prev = edits.get(mi, (b'', 0))
+                        funcs = {}
+                        for fname, f in h.get('functions', {}).items():   # new anonymous functions, for newfunction
+                            fc, fstk = assemble(pool, f['code'], traitmn)
+                            funcs[fname] = len(a.methods) + len(newfn)
+                            newfn.append((f.get('params', 0), fc, fstk, f.get('locals', f.get('params', 0) + 1), a.bodies[mi]['msd']))
+                            log.append(cname + '.' + mn + ' function ' + fname)
+                        c, stk = assemble(pool, h['code'], traitmn, funcs); prev = edits.get(mi, (b'', 0))
                         edits[mi] = (prev[0] + c, max(prev[1], stk)); log.append(cname + '.' + mn + ' code')
                         if h.get('locals'): locs[mi] = max(locs.get(mi, 0), h['locals'])
                         continue
@@ -143,6 +150,10 @@ def patch_abc(a, hooks, log):
     if not edits: return None
     cp = rebuild_cpool(a, pool)
     b = a.b; out = bytearray(cp); pos = a.cpool_end
+    if newfn:   # method_info for each new function (untyped params, no name), then the body count
+        out += u30(len(a.methods) + len(newfn)) + b[a.methods_first:a.methods_end]
+        for pc, *_ in newfn: out += u30(pc) + u30(0) + b''.join(u30(0) for _ in range(pc)) + u30(0) + b'\0'
+        out += b[a.methods_end:a.bodies_count_at] + u30(len(a.bodies) + len(newfn)); pos = a.bodies_first
     for mi in sorted(edits, key=lambda m: a.bodies[m]['start']):
         bd = a.bodies[mi]; pre, stk = edits[mi]; code = bd['code']
         at = 2 if code[:2] == b'\xd0\x30' else 0     # after "getlocal0; pushscope"
@@ -155,6 +166,8 @@ def patch_abc(a, hooks, log):
             out += u30(sh(f)) + u30(sh(t)) + u30(sh(tg)) + u30(et) + u30(vn)
         out += bd['traits']; pos = bd['end']
     out += b[pos:]
+    for k, (pc, fc, fstk, fl, sd) in enumerate(newfn):   # bodies go last; the closure keeps the hook's scope
+        out += u30(len(a.methods) + k) + u30(fstk) + u30(fl) + u30(sd) + u30(sd + 1) + u30(len(fc)) + fc + u30(0) + u30(0)
     return bytes(out)
 
 def main():

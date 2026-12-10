@@ -8,6 +8,8 @@
  *   has its buttons (from GUI_structure.xml); the app's stick cursor points at the selected one (the game shows its
  *   hover state) and "ok" clicks it (no marker without the app's cursor). After the stick moved
  *   the cursor, the app sends "home": back to the screen's first button.
+ * - hover: the selected button gets the game's own rollOver (SWF hook mwHover), with no mouse and no cursor drawn;
+ *   the app's cursor (below) is only the fallback when the hook is missing.
  * - pointer: the app's cursor is a mouse for the page (hover events) and is reported here too
  *   (window.__mwPointer(x, y), page pixels): after a touch Ruffle needs a pointerenter before mouse moves count again,
  *   so the game gets its hover (buttons light up, with their sound); Ruffle's cursor style (pointer over buttons) goes
@@ -38,7 +40,10 @@
         input = String(mode || 'gamepad');
         if (nav() === was) return;
         if (nav()) { place(); ensureHover(P.scene, 0); }   // back to the gamepad: the cursor comes to the button
-        else if (bridge && bridge.cursorAt) { try { bridge.cursorAt(-1, -1); bridge.cursorHand(false); } catch (e) { } }
+        else {
+            gameHover(null);   // the real mouse takes over
+            if (bridge && bridge.cursorAt) { try { bridge.cursorAt(-1, -1); bridge.cursorHand(false); } catch (e) { } }
+        }
     };
 
     function player() { return document.querySelector('ruffle-player,ruffle-object,ruffle-embed'); }
@@ -139,10 +144,11 @@
     }
     // the cursor always points at a button, so Ruffle should show its hand: if not, the pointerenter was lost
     // (Ruffle drops events while its core is busy) or the button was not there yet; send it again
+    var usesGameHover = false;   // the game lights its buttons itself (mwHover): Ruffle shows no hand to check
     function ensureHover(name, n) {
         setTimeout(function () {
             var c = canvas();
-            if (P.scene !== name || !P.ready || !nav() || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
+            if (usesGameHover || P.scene !== name || !P.ready || !nav() || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
             mouseOut = true;
             place();
             ensureHover(name, n + 1);
@@ -182,13 +188,28 @@
     };
 
     // ------------------------------------------------------------------ selection: the app's cursor
+    // the game's own hover (SWF hook mwHover(x, y, type): a rollOver/rollOut event to the button at a frame point),
+    // so no mouse and no cursor are needed; without the hook (older pack), the app's cursor below
+    var lit = null;
+    function gameHover(pt) {
+        var p = player();
+        if (!p || typeof p.mwHover !== 'function') return false;
+        try {
+            if (lit && (!pt || lit[0] !== pt[0] || lit[1] !== pt[1])) p.mwHover(lit[0], lit[1], 'rollOut');
+            if (pt) p.mwHover(pt[0], pt[1], 'rollOver');
+            lit = pt;
+            return true;
+        } catch (e) { return false; }
+    }
     function place() {
         var sc = SCREENS[P.scene];
         if (!nav() || !sc || !P.ready) {
+            lit = null;   // the screen changed: its buttons are gone
             if (bridge && bridge.cursorAt && sc && !P.ready && nav()) { try { bridge.cursorAt(-1, -1); } catch (e) { } }   // hidden
             return;
         }
         var b = at(sc.buttons[P.sel] || sc.buttons[0]);
+        if (gameHover([b.x, b.y])) { usesGameHover = true; return; }   // the button's center, in the frame (= stage coordinates)
         // the cursor's tip in the lower right part of the button, clear of its centered label (sc.tip: other spot)
         var f = sc.tip || [0.28, 0.08];
         var tip = toPage(b.x + b.w * f[0], b.y + b.h * f[1]);

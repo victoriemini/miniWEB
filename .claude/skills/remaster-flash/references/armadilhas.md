@@ -28,6 +28,9 @@ Cada linha custou pelo menos uma build. Leia antes de começar e acrescente as n
 - **Emulador é lento** (carregamento ~5x mais demorado): grave vídeo (`aspect-test.sh`), não capturas soltas.
 - **Os cliques do app também são toques de dedo**: a navegação clica com toque real (`TOOL_TYPE_FINGER`), então um filtro de toque no `patch.js` precisa reconhecê-los (ponto pedido ou posição do cursor), senão a navegação para. O app também esconde o cursor quando um dedo encosta; depois de um toque barrado, ponha o cursor de volta (`place()`). (Fight-O-Sphere, 0.15.21)
 
+- **Caixas dos botões no `patch.js` do Fight-O-Sphere**: `B(x, y, w, h)` usa o **centro** do botão, não o canto. Um ponto calculado como canto + metade cai fora do botão. (0.15.23)
+- **Coordenadas do palco**: com `NO_SCALE` e o palco maior que o quadro, as coordenadas globais do Flash continuam as do quadro 600x400 (o quadro fica centrado). Não some `(W − 600)/2`. (0.15.23)
+
 ## Bancada
 
 - Painel do navegador oculto = página congelada. Mostre o painel antes de testar.
