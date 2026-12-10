@@ -4,6 +4,15 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.17
+
+- Gamepad na tela durante o jogo, como nos emuladores: D-pad, A/B/X/Y, L1/R1, L2/R2, Select, Start e um botão ≡ que abre o menu de pausa. Cada toque vale como o botão do controle físico, então os mapeamentos de cada jogo, os patches e os menus funcionam igual.
+- Paisagem: os controles ficam translúcidos sobre as laterais do jogo. Retrato: o jogo fica no quadrado de cima e o gamepad embaixo (se sobrar pouco espaço, os controles ficam por cima do jogo).
+- Vários dedos ao mesmo tempo; diagonais no D-pad; o dedo pode deslizar entre os botões; vibração leve ao apertar. Um toque fora dos controles continua indo para o jogo.
+- O layout fica num arquivo (`assets/pad/default.json`), no modelo dos overlays do RetroArch.
+- Por enquanto o gamepad aparece sempre, mesmo com controle físico conectado.
+- As capturas (capa automática, "Usar esta tela como capa" e o fundo do menu de pausa) saem sem o gamepad.
+
 ## 0.15.16
 
 - Busca: encontra os jogos do Flashpoint também pelo nome da franquia, mesmo quando ela não está no título (o Flashpoint tirou a franquia de muitos nomes em 2025: "Adventure Time: Fight-O-Sphere" virou "Fight-O-Sphere"). Vale para jogos com várias franquias e para os outros nomes delas ("Billy & Mandy", "Pokemon", "PPG").

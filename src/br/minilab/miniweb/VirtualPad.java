@@ -1,0 +1,349 @@
+package br.minilab.miniweb;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.util.Log;
+import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * On-screen gamepad, as in emulators. The layout comes from assets/pad/default.json and follows the design of
+ * RetroArch overlays: relative positions, a touch area separate from the drawing, a D-pad read by the finger's angle
+ * (8 directions, diagonals press two keys) and a pressed control whose touch area grows while held.
+ *
+ * Each touch becomes the key code a physical gamepad sends (KEYCODE_BUTTON_A, KEYCODE_DPAD_UP...): the player handles
+ * it like the real gamepad (per-game mapping, patches, menus). Multi-touch: every finger is tracked on its own; a key
+ * is released only when no finger holds it; a finger that starts on the D-pad keeps steering it if it slides off. A
+ * touch that starts outside the controls goes to the game.
+ */
+final class VirtualPad extends View {
+
+    interface Listener {
+        void onPadKey(int keyCode, boolean down);
+
+        void onPadMenu();
+    }
+
+    static final int MENU = -1;
+    private static final String TAG = "miniWEB";
+
+    private static final class Control {
+        final boolean dpad;
+        final int key;          // button: key code or MENU
+        final String label;
+        final boolean round;
+        final RectF r = new RectF();   // drawing; the touch area is this scaled by hitScale (holdScale when held)
+
+        Control(boolean dpad, int key, String label, boolean round) {
+            this.dpad = dpad;
+            this.key = key;
+            this.label = label;
+            this.round = round;
+        }
+    }
+
+    private final Listener listener;
+    private final float density;
+    private JSONObject layout;
+    private float opacity = 0.55f, hitScale = 1.15f, holdScale = 1.3f;
+    private final List<Control> controls = new ArrayList<>();
+    private float topInsetDp;
+    private final Map<Integer, Control> fingerOwner = new HashMap<>();   // pointer id -> control it started on (D-pad)
+    private final Map<Integer, Set<Integer>> fingers = new HashMap<>();  // pointer id -> keys it holds
+    private final Map<Integer, Integer> held = new HashMap<>();          // key -> fingers on it
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    VirtualPad(Context c, Listener l) {
+        super(c);
+        listener = l;
+        density = c.getResources().getDisplayMetrics().density;
+        setFocusable(false);
+        setHapticFeedbackEnabled(true);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeWidth(2 * density);
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setFakeBoldText(true);
+        try (InputStream in = c.getAssets().open("pad/default.json")) {
+            layout = new JSONObject(new String(Library.readBytes(in), StandardCharsets.UTF_8));
+            opacity = (float) layout.optDouble("opacity", opacity);
+            hitScale = (float) layout.optDouble("hitScale", hitScale);
+            holdScale = (float) layout.optDouble("holdScale", holdScale);
+        } catch (Exception e) {
+            Log.w(TAG, "pad: layout not loaded", e);
+        }
+    }
+
+    /** Camera cutout at the top, in dp: the portrait game square starts below it (same rule as patch.js). */
+    void setTopInset(float dp) {
+        if (dp == topInsetDp) return;
+        topInsetDp = dp;
+        build(getWidth(), getHeight());
+        invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        releaseAll();
+        build(w, h);
+    }
+
+    // ---------------------------------------------------------------- layout
+
+    private static int keyCode(String k) {
+        switch (k) {
+            case "A": return KeyEvent.KEYCODE_BUTTON_A;
+            case "B": return KeyEvent.KEYCODE_BUTTON_B;
+            case "X": return KeyEvent.KEYCODE_BUTTON_X;
+            case "Y": return KeyEvent.KEYCODE_BUTTON_Y;
+            case "L1": return KeyEvent.KEYCODE_BUTTON_L1;
+            case "R1": return KeyEvent.KEYCODE_BUTTON_R1;
+            case "L2": return KeyEvent.KEYCODE_BUTTON_L2;
+            case "R2": return KeyEvent.KEYCODE_BUTTON_R2;
+            case "SELECT": return KeyEvent.KEYCODE_BUTTON_SELECT;
+            case "START": return KeyEvent.KEYCODE_BUTTON_START;
+            case "MENU": return MENU;
+            default: return 0;
+        }
+    }
+
+    private void build(int w, int h) {
+        controls.clear();
+        if (layout == null || w == 0 || h == 0) return;
+        JSONObject l = layout.optJSONObject(h > w ? "portrait" : "landscape");
+        RectF area = new RectF(0, 0, w, h);
+        if (l != null && "belowGame".equals(l.optString("area"))) {
+            // portrait game: 1:1 square at the top, from max(cutout + 8 dp, 4% of the height) (patch.js fit())
+            float top = Math.min(h - w, Math.max(topInsetDp * density + 8 * density, h * 0.04f));
+            area.set(0, top + w, w, h);
+            if (area.height() < Math.min(w, h) * 0.45f) {   // too little room under the game: controls over it
+                l = layout.optJSONObject("landscape");
+                area.set(0, 0, w, h);
+            }
+        }
+        if (l == null) return;
+        float u = Math.min(area.width(), area.height());
+        JSONArray a = l.optJSONArray("controls");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            String an = o.optString("anchor", "c");
+            float dx = (float) o.optDouble("x", 0) * u, dy = (float) o.optDouble("y", 0) * u;
+            float cx = an.contains("l") ? area.left + dx : an.contains("r") ? area.right - dx : area.centerX() + dx;
+            float cy = an.startsWith("t") ? area.top + dy : an.startsWith("b") ? area.bottom - dy : area.centerY() + dy;
+            String type = o.optString("type");
+            if (type.equals("dpad")) {
+                float r = (float) o.optDouble("r", 0.16) * u;
+                Control c = new Control(true, 0, "", true);
+                c.r.set(cx - r, cy - r, cx + r, cy + r);
+                controls.add(c);
+            } else if (type.equals("abxy")) {   // RetroArch's abxy_area: four round buttons in a diamond
+                float r = (float) o.optDouble("r", 0.17) * u, off = r * 0.62f, br = r * 0.36f;
+                addRound("A", KeyEvent.KEYCODE_BUTTON_A, cx, cy + off, br);
+                addRound("B", KeyEvent.KEYCODE_BUTTON_B, cx + off, cy, br);
+                addRound("X", KeyEvent.KEYCODE_BUTTON_X, cx - off, cy, br);
+                addRound("Y", KeyEvent.KEYCODE_BUTTON_Y, cx, cy - off, br);
+            } else if (type.equals("button")) {
+                String k = o.optString("key");
+                int code = keyCode(k);
+                if (code == 0) continue;
+                String label = k.equals("MENU") ? "≡" : k;
+                if (o.optString("shape").equals("round")) {
+                    addRound(label, code, cx, cy, (float) o.optDouble("r", 0.05) * u);
+                } else {
+                    float bw = (float) o.optDouble("w", 0.2) * u / 2, bh = (float) o.optDouble("h", 0.08) * u / 2;
+                    Control c = new Control(false, code, label, false);
+                    c.r.set(cx - bw, cy - bh, cx + bw, cy + bh);
+                    controls.add(c);
+                }
+            }
+        }
+    }
+
+    private void addRound(String label, int code, float x, float y, float r) {
+        Control c = new Control(false, code, label, true);
+        c.r.set(x - r, y - r, x + r, y + r);
+        controls.add(c);
+    }
+
+    // ---------------------------------------------------------------- drawing
+
+    @Override
+    protected void onDraw(Canvas cv) {
+        int base = Math.round(255 * opacity);
+        for (Control c : controls) {
+            if (c.dpad) {
+                drawDpad(cv, c, base);
+                continue;
+            }
+            boolean on = isHeld(c.key);
+            fill.setColor(Color.argb(on ? Math.min(255, base * 2) : base * 35 / 100, 255, 255, 255));
+            stroke.setColor(Color.argb(on ? 255 : base * 80 / 100, 255, 255, 255));
+            float rr = c.round ? c.r.height() / 2 : c.r.height() * 0.45f;
+            cv.drawRoundRect(c.r, rr, rr, fill);
+            cv.drawRoundRect(c.r, rr, rr, stroke);
+            text.setColor(on ? Color.rgb(20, 16, 28) : Color.argb(Math.min(255, base * 3 / 2), 255, 255, 255));
+            text.setTextSize(c.label.length() > 2 ? c.r.height() * 0.42f : c.r.height() * 0.5f);
+            cv.drawText(c.label, c.r.centerX(), c.r.centerY() - (text.descent() + text.ascent()) / 2, text);
+        }
+    }
+
+    private void drawDpad(Canvas cv, Control c, int base) {
+        float x = c.r.centerX(), y = c.r.centerY(), r = c.r.width() / 2;
+        fill.setColor(Color.argb(base * 30 / 100, 255, 255, 255));
+        cv.drawCircle(x, y, r, fill);
+        stroke.setColor(Color.argb(base * 80 / 100, 255, 255, 255));
+        cv.drawCircle(x, y, r, stroke);
+        float a = r * 0.30f, l = r * 0.86f, k = r * 0.08f;
+        arm(cv, x - a, y - l, x + a, y - a, k, KeyEvent.KEYCODE_DPAD_UP, base);
+        arm(cv, x - a, y + a, x + a, y + l, k, KeyEvent.KEYCODE_DPAD_DOWN, base);
+        arm(cv, x - l, y - a, x - a, y + a, k, KeyEvent.KEYCODE_DPAD_LEFT, base);
+        arm(cv, x + a, y - a, x + l, y + a, k, KeyEvent.KEYCODE_DPAD_RIGHT, base);
+        fill.setColor(Color.argb(base * 50 / 100, 255, 255, 255));
+        cv.drawRect(x - a, y - a, x + a, y + a, fill);
+    }
+
+    private void arm(Canvas cv, float x0, float y0, float x1, float y1, float k, int key, int base) {
+        fill.setColor(Color.argb(isHeld(key) ? Math.min(255, base * 2) : base * 50 / 100, 255, 255, 255));
+        cv.drawRoundRect(x0, y0, x1, y1, k, k, fill);
+    }
+
+    private boolean isHeld(int key) {
+        Integer n = held.get(key);
+        return n != null && n > 0;
+    }
+
+    // ---------------------------------------------------------------- touch
+
+    /** Is (x, y) inside c's touch area? A held control's area is bigger (RetroArch range_mod). */
+    private boolean hits(Control c, float x, float y, boolean holding) {
+        float s = holding ? holdScale : hitScale;
+        float hw = c.r.width() / 2 * s, hh = c.r.height() / 2 * s, dx = x - c.r.centerX(), dy = y - c.r.centerY();
+        if (c.round) return dx * dx / (hw * hw) + dy * dy / (hh * hh) <= 1;
+        return Math.abs(dx) <= hw && Math.abs(dy) <= hh;
+    }
+
+    /** The control under a finger: the nearest one whose touch area contains it (each finger owns one control). */
+    private Control controlAt(float x, float y, Set<Integer> holding) {
+        Control best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Control c : controls) {
+            boolean h = !c.dpad && holding != null && holding.contains(c.key);
+            if (!hits(c, x, y, h)) continue;
+            double d = Math.hypot((x - c.r.centerX()) / c.r.width(), (y - c.r.centerY()) / c.r.height());
+            if (h) d -= 1;   // the button already held wins ties: no flicker between neighbors
+            if (d < bestD) { bestD = d; best = c; }
+        }
+        return best;
+    }
+
+    private static Set<Integer> dpadKeys(Control c, float x, float y) {
+        Set<Integer> k = new HashSet<>();
+        float dx = x - c.r.centerX(), dy = y - c.r.centerY(), r = c.r.width() / 2;
+        if (Math.hypot(dx, dy) < r * 0.2f) return k;          // center: no direction
+        double ang = Math.toDegrees(Math.atan2(-dy, dx));    // 0 = right, 90 = up
+        if (ang < 0) ang += 360;
+        int s = (int) Math.round(ang / 45) % 8;              // 8 sectors of 45°
+        if (s == 7 || s == 0 || s == 1) k.add(KeyEvent.KEYCODE_DPAD_RIGHT);
+        if (s >= 1 && s <= 3) k.add(KeyEvent.KEYCODE_DPAD_UP);
+        if (s >= 3 && s <= 5) k.add(KeyEvent.KEYCODE_DPAD_LEFT);
+        if (s >= 5 && s <= 7) k.add(KeyEvent.KEYCODE_DPAD_DOWN);
+        return k;
+    }
+
+    private Set<Integer> keysAt(int id, float x, float y) {
+        Control owner = fingerOwner.get(id);
+        if (owner != null && owner.dpad) return dpadKeys(owner, x, y);   // a D-pad finger stays on the D-pad
+        Set<Integer> k = new HashSet<>();
+        Control c = controlAt(x, y, fingers.get(id));
+        if (c != null && !c.dpad) k.add(c.key);
+        return k;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        int act = e.getActionMasked(), i = e.getActionIndex();
+        switch (act) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                float x = e.getX(i), y = e.getY(i);
+                Control c = controlAt(x, y, null);
+                if (c == null) return act != MotionEvent.ACTION_DOWN;   // first finger off the controls: the game gets it
+                if (act == MotionEvent.ACTION_DOWN) requestUnbufferedDispatch(e);   // no frame batching delay
+                int id = e.getPointerId(i);
+                fingerOwner.put(id, c);
+                setFinger(id, keysAt(id, x, y));
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE:
+                for (int p = 0; p < e.getPointerCount(); p++) {
+                    int id = e.getPointerId(p);
+                    if (fingerOwner.containsKey(id)) setFinger(id, keysAt(id, e.getX(p), e.getY(p)));
+                }
+                return true;
+            case MotionEvent.ACTION_POINTER_UP:
+            case MotionEvent.ACTION_UP: {
+                int id = e.getPointerId(i);
+                if (fingerOwner.containsKey(id)) {
+                    Set<Integer> had = fingers.get(id);
+                    boolean menu = had != null && had.contains(MENU);
+                    setFinger(id, new HashSet<>());
+                    fingers.remove(id);
+                    fingerOwner.remove(id);
+                    if (menu) listener.onPadMenu();   // the menu acts on release, over the button
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                releaseAll();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void setFinger(int id, Set<Integer> now) {
+        Set<Integer> before = fingers.get(id);
+        if (before == null) before = new HashSet<>();
+        boolean changed = false;
+        for (int k : before) if (!now.contains(k)) { change(k, -1); changed = true; }
+        for (int k : now) if (!before.contains(k)) { change(k, +1); changed = true; }
+        fingers.put(id, now);
+        if (changed) invalidate();
+    }
+
+    private void change(int key, int d) {
+        int n = Math.max(0, (held.containsKey(key) ? held.get(key) : 0) + d);
+        held.put(key, n);
+        if (d > 0 && n == 1) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (key == MENU) return;   // acts on release (onPadMenu)
+        if (d > 0 && n == 1) listener.onPadKey(key, true);
+        else if (d < 0 && n == 0) listener.onPadKey(key, false);
+    }
+
+    /** Lifts every finger (pad hidden, menu opened, rotation): no key stays held in the game. */
+    void releaseAll() {
+        for (Integer id : new ArrayList<>(fingers.keySet())) setFinger(id, new HashSet<>());
+        fingers.clear();
+        fingerOwner.clear();
+        invalidate();
+    }
+}

@@ -135,6 +135,7 @@ public class PlayerActivity extends Activity {
     private final Map<Integer, Integer> turboKeys = new HashMap<>();
     private final Map<Integer, Runnable> turboRunners = new HashMap<>();
     private LinearLayout cheatBox;
+    private VirtualPad pad;   // on-screen gamepad (shown while a game runs)
     private TextView hud;   // debug log on: live input panel
     /** keyboard key sent to the game → sources holding it (Android button or HAT direction) */
     private final Map<Integer, java.util.Set<Integer>> heldKeys = new HashMap<>();
@@ -201,6 +202,7 @@ public class PlayerActivity extends Activity {
             int top = 0;
             if (Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) top = in.getDisplayCutout().getSafeInsetTop();
             safeTop = top / getResources().getDisplayMetrics().density;
+            if (pad != null) pad.setTopInset(safeTop);
             return v.onApplyWindowInsets(in);
         });
 
@@ -226,6 +228,23 @@ public class PlayerActivity extends Activity {
         cursor.setVisibility(View.GONE);
         int lc = Ui.dp(this, 26);
         screen.addView(cursor, new FrameLayout.LayoutParams(lc, lc));
+        pad = new VirtualPad(this, new VirtualPad.Listener() {
+            @Override
+            public void onPadKey(int keyCode, boolean down) {
+                if (paused || !gameRunning) return;
+                long t = android.os.SystemClock.uptimeMillis();
+                // the same key event a physical gamepad sends: mapping, patches and menus treat it alike
+                dispatchKeyEvent(new KeyEvent(t, t, down ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP, keyCode, 0, 0,
+                        KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_GAMEPAD));
+            }
+
+            @Override
+            public void onPadMenu() {
+                if (gameRunning) openPauseMenu();
+            }
+        });
+        pad.setVisibility(View.GONE);
+        screen.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         if (DebugLog.on()) {
             hud = new TextView(this);
             hud.setTextColor(Color.WHITE);
@@ -251,6 +270,7 @@ public class PlayerActivity extends Activity {
         exportSave();
         if (paused) {
             paused = false;
+            updatePad();
             menu.setVisibility(View.GONE);
             web.setVisibility(View.VISIBLE);
             pauseBackdrop.setVisibility(View.GONE);
@@ -424,15 +444,25 @@ public class PlayerActivity extends Activity {
         return b;
     }
 
+    /** The on-screen gamepad shows while a game runs (not over the pause menu or a notice). */
+    private void updatePad() {
+        if (pad == null) return;
+        boolean show = gameRunning && !paused && notice.getVisibility() != View.VISIBLE;
+        if (!show) pad.releaseAll();
+        pad.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
     /** Takes a screenshot (for "Use as cover"), releases the game buttons and shows the menu. */
     private void openPauseMenu() {
         if (paused || exiting) return;
+        boolean padShown = pad.getVisibility() == View.VISIBLE;
         DebugLog.log("APP", "pause menu");
         if (!gameRunning) {
             exitGame();
             return;
         }
         paused = true;
+        updatePad();
         stopPlayTimer();
         releaseCursor();
         releaseKeys();
@@ -462,6 +492,18 @@ public class PlayerActivity extends Activity {
             pauseMenuFirst.requestFocusFromTouch();
         };
         View d = getWindow().getDecorView();
+        if (padShown && Build.VERSION.SDK_INT >= 26) {
+            // the screenshot is also "Use as cover": wait for a frame drawn without the on-screen gamepad
+            ui.postDelayed(() -> pauseShot(showMenu), 80);
+            return;
+        }
+        pauseShot(showMenu);
+    }
+
+    /** Copies the window into pauseShot (API 26+), then shows the menu. */
+    private void pauseShot(Runnable showMenu) {
+        if (!paused) return;
+        View d = getWindow().getDecorView();
         if (Build.VERSION.SDK_INT >= 26 && d.getWidth() > 0 && d.getHeight() > 0) {
             final android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(d.getWidth(), d.getHeight(),
                     android.graphics.Bitmap.Config.ARGB_8888);
@@ -490,6 +532,7 @@ public class PlayerActivity extends Activity {
         if (!paused) return;
         DebugLog.log("APP", "resume from menu");
         paused = false;
+        updatePad();
         startPlayTimer();
         menu.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
@@ -526,11 +569,13 @@ public class PlayerActivity extends Activity {
         noticeText.setText(text);
         noticeButton.setVisibility(View.GONE);
         notice.setVisibility(View.VISIBLE);
+        updatePad();
     }
 
     private void open(Intent i) {
         stopPlayTimer();
         gameRunning = false;
+        updatePad();
         final Uri uri = i != null ? i.getData() : null;
         String p = null;
         if (i != null) {
@@ -580,6 +625,7 @@ public class PlayerActivity extends Activity {
             }
         });
         notice.setVisibility(View.VISIBLE);
+        updatePad();
     }
 
     private static String nameFromPath(String s) {
@@ -920,6 +966,7 @@ public class PlayerActivity extends Activity {
         connectionNotified = false;
         exiting = false;
         notice.setVisibility(View.GONE);
+        updatePad();
         web.clearHistory();
         // the boot page restores the save (if any) and then opens the game
         web.loadUrl((flashpoint ? "http://" : "https://") + host + BOOT);
@@ -1012,6 +1059,7 @@ public class PlayerActivity extends Activity {
                 DebugLog.log("APP", "page loaded " + url);
                 if (url != null && url.endsWith(BOOT)) return;
                 gameRunning = true;
+                updatePad();
                 startPlayTimer();
                 connectionNotified = false;
                 ui.removeCallbacks(takeScreenshot);
@@ -1433,10 +1481,18 @@ public class PlayerActivity extends Activity {
 
     private void takeScreenshot() {
         if (Build.VERSION.SDK_INT < 26 || !gameRunning || exiting || !hasWindowFocus() || paused) return;
-        if (cursor.getVisibility() == View.VISIBLE) {
-            // the cursor must not show up on the cover: hide it for a moment
-            cursor.setVisibility(View.GONE);
-            ui.postDelayed(() -> { captureScreen(); ui.postDelayed(this::showCursor, 100); }, 80);
+        boolean hasCursor = cursor.getVisibility() == View.VISIBLE, hasPad = pad.getVisibility() == View.VISIBLE;
+        if (hasCursor || hasPad) {
+            // the cursor and the on-screen gamepad must not show up on the cover: hide them for a moment
+            if (hasCursor) cursor.setVisibility(View.GONE);
+            if (hasPad) pad.setVisibility(View.INVISIBLE);
+            ui.postDelayed(() -> {
+                captureScreen();
+                ui.postDelayed(() -> {
+                    if (hasCursor) showCursor();
+                    updatePad();
+                }, 100);
+            }, 80);
             return;
         }
         captureScreen();
@@ -1983,6 +2039,7 @@ public class PlayerActivity extends Activity {
 
     /** Releases every held key (pause, focus loss): nothing keeps "walking by itself" afterwards. */
     private void releaseKeys() {
+        if (pad != null) pad.releaseAll();   // lifts on-screen fingers first (their key-ups go through the normal path)
         if (!heldKeys.isEmpty()) DebugLog.log("REL", "release all " + heldKeys.keySet());
         for (Integer key : new java.util.ArrayList<>(heldKeys.keySet())) sendWebKey(key, false);
         heldKeys.clear();
