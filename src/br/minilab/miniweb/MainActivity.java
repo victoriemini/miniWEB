@@ -477,6 +477,7 @@ public class MainActivity extends BaseActivity {
         hints.setVisibility(hasGamepad() ? View.VISIBLE : View.GONE);
         covers.evictAll();   // the cover may have changed (Choose cover, screenshot)
         load();
+        Updater.autoCheck(this);
     }
 
     @Override

@@ -65,6 +65,19 @@ Um `.zip` renomeado. O player usa o `index.html` mais raso. Opcionalmente, um `m
 ## Cocoon
 O arquivo `web.yaml` define a plataforma **Web** (pasta `web`), com o miniWEB como player.
 
+## Atualizações
+
+Cada versão é publicada como [release no GitHub](https://github.com/victoriemini/miniWEB/releases) com o APK e as novidades (`CHANGELOG.md`). Antes da 1.0 todas são **pré-releases**.
+
+No app, em Configurações avançadas → Atualizações:
+- **Procurar automaticamente** ao abrir a biblioteca (no máximo a cada 6 horas).
+- **Canal**: *Nightly* recebe todas as builds (pré-releases); *Estável* só versões finais.
+- **Procurar agora**.
+
+O app baixa o APK, confere tamanho e SHA-256 e instala pelo instalador do Android. Só atualiza um APK assinado com a mesma chave.
+
+Para publicar: `tools/release.sh` (pré-release) ou `tools/release.sh --stable`. O commit precisa estar no miniGIT; o script cria a tag, espera o espelho levar ao GitHub e cria a release com `gh`.
+
 ## Compilar
 Sem Gradle: `aapt2`, `javac`, `d8`, `zipalign`, `apksigner`. Requisitos (Homebrew no macOS): `openjdk@17` e `android-commandlinetools` com `build-tools;35.0.0` e `platforms;android-35`.
 

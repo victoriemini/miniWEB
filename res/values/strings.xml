@@ -330,4 +330,24 @@
     <string name="exit_confirm_msg">Your progress is saved when you exit.</string>
     <string name="confirm_exit">Confirm before exiting</string>
     <string name="confirm_exit_desc">Asks before closing the game from the pause menu.</string>
+    <string name="updates">Updates</string>
+    <string name="update_auto">Check for updates automatically</string>
+    <string name="update_auto_desc">When the library opens (at most every 6 hours), looks for a new version on GitHub.</string>
+    <string name="update_channel">Update channel</string>
+    <string name="update_channel_desc">Nightly: every test build (pre-releases). Stable: only full releases.</string>
+    <string name="channel_nightly">Nightly</string>
+    <string name="channel_stable">Stable</string>
+    <string name="update_check_now">Check for updates now</string>
+    <string name="update_installed">Installed: %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">You have the latest version (%1$s) of the %2$s channel.</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_available">miniWEB %1$s available</string>
+    <string name="update_install">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_allow_install">To update itself, miniWEB needs permission to install apps. Allow it in the next screen, come back and tap Update again.</string>
+    <string name="update_open_settings">Open settings</string>
 </resources>

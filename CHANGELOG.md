@@ -1,0 +1,32 @@
+# Changelog
+
+Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, todas são **pré-releases** (canal *Nightly* do atualizador do app). Versões finais entram no canal *Estável*.
+
+O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
+
+## 0.15.3
+
+- **Atualização pelo próprio app.** Em Configurações avançadas → Atualizações: procurar sozinho ao abrir a biblioteca (no máximo a cada 6 horas), escolher o canal (*Nightly* = todas as builds de teste; *Estável* = só versões finais) e procurar agora. Mostra as novidades de todas as versões que você ainda não tem, baixa o APK do GitHub, confere o tamanho e o SHA-256 e instala (o Android pede confirmação na primeira vez).
+- Cada build passa a ser publicada como pré-release no GitHub, com este changelog.
+
+## 0.15.2
+
+- **Jogos Flash pesados não quebram mais em aparelhos com WebView de 32 bits** (Retroid Pocket Classic, AYN Thor e outros portáteis). Antes, o Ruffle mostrava "Something went wrong" ou o jogo parava antes da fase (ex.: Fight-O-Sphere ao entrar em qualquer fase). Agora o build declara um máximo de 2 GB de memória no Ruffle, e o navegador reserva o espaço logo ao abrir.
+
+## 0.15.1
+
+- Sair de um jogo com patch pelo menu de pausa do miniWEB, com confirmação. Nova opção em Configurações avançadas → Geral: "Confirmar antes de sair".
+- Fight-O-Sphere: HUD volta ao lugar ao girar a tela no meio da fase; trapaças com nome no idioma do app; fases trancadas puladas no seletor.
+
+## 0.15.0
+
+- **Patches de jogo** que se ligam e desligam por jogo, sem mexer no arquivo original.
+- Fight-O-Sphere modernizado: tela responsiva (16:9 até 1:1), navegação completa pelo controle, instruções que mostram os botões do controle, turbo, trapaças no menu de pausa e save persistente.
+
+## Versões anteriores
+
+- 0.14.0: teclas presas em jogos Flash corrigidas; log de depuração.
+- 0.13.x: barra superior estilo GameNative; jogos do Flashpoint como `.web`; catálogo do Flashpoint atualizado.
+- 0.12.0: aba Flashpoint (coleção Cartoon Network).
+- 0.11.0: interface em inglês e português; logo.
+- 0.6.0 a 0.10.0: player offline de jogos web, biblioteca para controle, menu de pausa, jogos Flash no Ruffle com cursor virtual.

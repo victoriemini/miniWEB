@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="br.minilab.miniweb"
-    android:versionCode="19"
-    android:versionName="0.15.2">
+    android:versionCode="20"
+    android:versionName="0.15.3">
 
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
 
@@ -11,6 +11,8 @@
     <!-- Ler as pastas de jogos, abrir pelo caminho e gravar saves ao lado do jogo -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Updating the app itself from the project's GitHub releases (Settings → Advanced → Updates) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:label="miniWEB"

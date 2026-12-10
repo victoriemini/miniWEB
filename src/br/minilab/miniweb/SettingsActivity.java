@@ -167,6 +167,26 @@ public class SettingsActivity extends BaseActivity {
             Prefs.setConfirmExit(this, !Prefs.confirmExit(this));
             ce.setText(Prefs.confirmExit(this) ? R.string.on : R.string.off);
         }));
+        add(Ui.sectionView(this, getString(R.string.updates)));
+        final android.widget.TextView ua = Ui.textView(this, getString(Updater.auto(this) ? R.string.on : R.string.off), 15, Ui.ACCENT);
+        add(Ui.row(this, getString(R.string.update_auto), getString(R.string.update_auto_desc), ua, v -> {
+            Updater.setAuto(this, !Updater.auto(this));
+            ua.setText(Updater.auto(this) ? R.string.on : R.string.off);
+        }));
+        final android.widget.TextView uc = Ui.textView(this, Updater.channelName(this, Updater.channel(this)), 15, Ui.ACCENT);
+        add(Ui.row(this, getString(R.string.update_channel), getString(R.string.update_channel_desc), uc, v -> {
+            final String[] ids = {Updater.NIGHTLY, Updater.STABLE};
+            String[] names = {Updater.channelName(this, ids[0]), Updater.channelName(this, ids[1])};
+            Ui.dialog(this).setTitle(R.string.update_channel).setSingleChoiceItems(names,
+                    Updater.STABLE.equals(Updater.channel(this)) ? 1 : 0, (d, w) -> {
+                        Updater.setChannel(this, ids[w]);
+                        Prefs.sp(this).edit().remove("updateSkip").apply();
+                        uc.setText(names[w]);
+                        d.dismiss();
+                    }).show();
+        }));
+        add(Ui.row(this, getString(R.string.update_check_now), getString(R.string.update_installed, Updater.installedVersion(this)), null,
+                v -> Updater.checkNow(this)));
         add(Ui.sectionView(this, getString(R.string.custom_paths)));
         String dataFolder = Prefs.chosenDataDir(this);
         String path = Prefs.dataDir(this).getPath();

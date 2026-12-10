@@ -330,4 +330,24 @@
     <string name="exit_confirm_msg">O progresso é salvo ao sair.</string>
     <string name="confirm_exit">Confirmar antes de sair</string>
     <string name="confirm_exit_desc">Pergunta antes de fechar o jogo pelo menu de pausa.</string>
+    <string name="updates">Atualizações</string>
+    <string name="update_auto">Procurar atualizações automaticamente</string>
+    <string name="update_auto_desc">Ao abrir a biblioteca (no máximo a cada 6 horas), procura uma versão nova no GitHub.</string>
+    <string name="update_channel">Canal de atualização</string>
+    <string name="update_channel_desc">Nightly: toda build de teste (pré-releases). Estável: só versões finais.</string>
+    <string name="channel_nightly">Nightly</string>
+    <string name="channel_stable">Estável</string>
+    <string name="update_check_now">Procurar atualizações agora</string>
+    <string name="update_installed">Instalada: %1$s</string>
+    <string name="update_checking">Procurando atualizações…</string>
+    <string name="update_none">Você está na versão mais nova (%1$s) do canal %2$s.</string>
+    <string name="update_failed">Falha na atualização: %1$s</string>
+    <string name="update_available">miniWEB %1$s disponível</string>
+    <string name="update_install">Atualizar</string>
+    <string name="update_later">Depois</string>
+    <string name="update_skip">Pular esta versão</string>
+    <string name="update_downloading">Baixando… %1$d%%</string>
+    <string name="update_installing">Instalando…</string>
+    <string name="update_allow_install">Para se atualizar, o miniWEB precisa da permissão de instalar apps. Libere na próxima tela, volte e toque em Atualizar de novo.</string>
+    <string name="update_open_settings">Abrir configurações</string>
 </resources>
