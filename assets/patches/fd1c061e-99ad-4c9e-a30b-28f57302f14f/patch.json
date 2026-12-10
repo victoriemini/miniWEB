@@ -35,7 +35,8 @@
     ]}
   },
   "stickKeys": true,
-  "l2Cursor": true,
+  "l2Cursor": false,
+  "cursorHidden": true,
   "cheats": [
     {"type": "toggle", "call": "mwInvul", "label": {"pt": "Invencível", "en": "Invincible"}},
     {"type": "action", "call": "mwCoins", "scene": "game", "label": {"pt": "Ganhar 100 moedas", "en": "Get 100 coins"}},

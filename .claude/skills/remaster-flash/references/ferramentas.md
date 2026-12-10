@@ -60,6 +60,7 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
   - Posição: `anchor` (tl t tr l c r bl b br) e `x`, `y` em unidades do menor lado da área, medidos para dentro.
   - `send` faz um botão agir como outro, ex.: `{"B": "DPAD_UP"}` (aceita as chaves e DPAD_UP/DOWN/LEFT/RIGHT).
   - Exemplo: Fight-O-Sphere, só D-pad, A e B (B = pular); sem MENU, a pausa fica no voltar do Android.
+- `cursorHidden: true` (app 0.15.22, commit `ccad409`): o `cursorAt` continua mandando o mouse até o botão (hover real), mas o cursor do app nunca aparece, e o analógico direito e o R2 não movem nem clicam. Use quando a navegação do pacote já mostra a seleção pelo hover (Fight-O-Sphere, com `l2Cursor: false`).
 - `cheats` aparecem no menu de pausa do miniWEB e chamam callbacks injetados no jogo (`scene`: só ativos naquela cena).
 - `script` (`patch.js`) roda na página do Flash. Opções chegam em `window.__mwPatchOpts`; a ponte do app é `window.MiniWebPad` (`scene`, `cursorAt`, `cursorHand`, `safeTop`, toque real).
 - Tipo de entrada (app 0.15.18, commit `9bc1a0a`):
