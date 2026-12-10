@@ -4,6 +4,14 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.12
+
+- Fight-O-Sphere, transições entre telas: o cursor mostra o clique no botão, some durante a transição e só volta, já sobre o botão da tela nova, quando ela termina de aparecer.
+- O hover confere se pegou: se o botão sob o cursor não acender (por exemplo, logo depois de um clique), o miniWEB aponta de novo para ele. Corrige o menu de pausa (RESUME, HOW TO PLAY, QUIT), onde o hover não funcionava.
+- Corrigido: ao mover o cursor (R2 + D-pad ou analógico), o som de hover repetia sem parar, mesmo sem trocar de botão.
+- Cursor mais bem posicionado na seleção de fases (dentro da entrada da caverna) e no menu de pausa (na parte vermelha do botão, longe do contorno e das palavras).
+- Tela de carregamento da fase: as tochas e o fundo da caverna acompanham a placa e o medalhão, então a luz das tochas continua batendo na moldura. O mesmo fundo também acompanha a placa nas telas de vitória, derrota e final.
+
 ## 0.15.11
 
 - Cursor do controle como um mouse de verdade: vira mãozinha sobre o que é clicável e os botões do jogo acendem (com o som de hover) quando o cursor passa por cima, inclusive na seleção de fases e ao navegar pelo D-pad.

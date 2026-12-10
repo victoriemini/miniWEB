@@ -55,11 +55,11 @@
     var SCREENS = {
         title: {buttons: [B(508.5, 352.4, 168, 72, 40, 50)]},
         story: {buttons: [B(298.9, 361.7, 158, 66, 0, 40)], back: 0},
-        levels: {buttons: [B(106.9, 246, 171, 279), B(302.9, 246, 171, 279), B(501.9, 246, 171, 279)], row: true, keep: true},
+        levels: {buttons: [B(106.9, 246, 171, 279), B(302.9, 246, 171, 279), B(501.9, 246, 171, 279)], row: true, keep: true, tip: [0, -0.02]},   // in the cave's mouth
         levelintro: {buttons: [B(300.1, 366.6, 168, 72, 0, 45)], wait: true},   // PLAY appears when the level is loaded
-        menu: {buttons: [B(300.1, 164.1, 284, 62), B(300.1, 237.7, 284, 54), B(300.1, 316.2, 284, 56)], back: 0, start: 0},
-        help: {buttons: [B(301.5, 362.8, 166, 64, 0, 35)], back: 0, start: 0, left: B(52, 250.1, 37, 70, 0, 0, 1), right: B(545.9, 248.4, 37, 70, 0, 0, 1)},
-        quit: {buttons: [B(207.8, 339.7, 156, 64), B(389.6, 339.9, 162, 68)], row: true, back: 1, initial: 1},
+        menu: {buttons: [B(300.1, 164.1, 284, 62), B(300.1, 237.7, 284, 54), B(300.1, 316.2, 284, 56)], back: 0, start: 0, tip: [0.34, -0.22]},   // wide: the red part after the label
+        help: {buttons: [B(301.5, 362.8, 166, 64, 0, 35)], back: 0, start: 0, sub: true, left: B(52, 250.1, 37, 70, 0, 0, 1), right: B(545.9, 248.4, 37, 70, 0, 0, 1)},
+        quit: {buttons: [B(207.8, 339.7, 156, 64), B(389.6, 339.9, 162, 68)], row: true, back: 1, initial: 1, sub: true},
         win: {buttons: [B(197.5, 361.9, 162, 68, 0, 45), B(382.3, 360.9, 162, 68, 0, 45)], row: true},   // Menu (next level) first
         lose: {buttons: [B(196.9, 363.1, 162, 68, 0, 45), B(391.5, 359.8, 156, 60, 0, 45)], row: true, initial: 1},
         final: {buttons: [B(299.6, 361.8, 162, 68, 0, 45)]}
@@ -86,17 +86,38 @@
         return [];
     }
 
-    function setScene(name) {
+    function setScene(name, sub) {
         if (P.scene === name) return;
         if (P.scene === 'levels') lastLevel = P.sel;
         P.scene = name;
         var sc = SCREENS[name];
         P.sel = P.sel0 = sc ? (name === 'levels' ? lastLevel : (sc.initial || 0)) : 0;
-        P.ready = !(sc && sc.wait);
+        // the cursor shows the clicked button for a moment, then hides during the screen's transition and comes
+        // back on the new screen's first button once it is open (screenReady) and, for the level intro, loaded
+        P.opened = false; P.loaded = !(sc && sc.wait); P.ready = false;
         if (bridge && bridge.scene) { try { bridge.scene(name, !!sc); } catch (e) { } }
-        place();
-        // the buttons appear with the screen's transition: point at them again so the game sees the hover
-        [500, 1200].forEach(function (d) { setTimeout(function () { if (P.scene === name) place(); }, d); });
+        setTimeout(function () { if (P.scene === name && !P.ready) place(); }, 180);
+        // fallback: screens opened without the game's Screen class (the pause menu's pages) have no screenReady
+        setTimeout(function () { if (P.scene === name && !P.opened) { P.opened = true; readyCheck(); } }, (sub || (sc && sc.sub)) ? 450 : 2500);
+    }
+    function readyCheck() {
+        var was = P.ready;
+        P.ready = P.opened && P.loaded;
+        if (!P.ready || was) return;
+        // the screen's content fades in after its opening: the cursor comes once the buttons are there
+        var name = P.scene;
+        setTimeout(function () { if (P.scene === name && P.ready) { place(); ensureHover(name, 0); } }, 400);
+    }
+    // the cursor always points at a button, so Ruffle should show its hand: if not, the pointerenter was lost
+    // (Ruffle drops events while its core is busy) or the button was not there yet; send it again
+    function ensureHover(name, n) {
+        setTimeout(function () {
+            var c = canvas();
+            if (P.scene !== name || !P.ready || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
+            mouseOut = true;
+            place();
+            ensureHover(name, n + 1);
+        }, 300);
     }
 
     // events from the game (SWF hooks)
@@ -108,7 +129,8 @@
             case 'showStory': setScene('story'); break;
             case 'showChoiceMenu': setScene('levels'); break;
             case 'showTCLevel': setScene('levelintro'); break;
-            case 'levelReady': P.ready = true; setTimeout(place, 250); setTimeout(place, 900); break;   // PLAY fades in
+            case 'screenReady': if (!P.opened) { P.opened = true; readyCheck(); } break;
+            case 'levelReady': P.loaded = true; readyCheck(); break;
             case 'launchLevel': case 'retryLevel': case 'nextLevel':
                 setScene('game');
                 if (P.invul) setTimeout(function () { callback('mwInvul', true); }, 300);   // stays on across levels
@@ -116,7 +138,7 @@
             case 'showMenu': setScene('menu'); P.pause = 1; break;
             case 'menu.switchToHelpMenu': setScene('help'); P.helpFromMenu = true; break;
             case 'menu.switchToQuitMenu': setScene('quit'); break;
-            case 'menu.switchToMenu': setScene('menu'); break;
+            case 'menu.switchToMenu': setScene('menu', true); break;
             case 'showHowtoPlayInGame': setScene('help'); P.helpFromMenu = false; P.pause = 1; break;
             case 'closeHowToPlayInGame': setScene('game'); P.pause = 1; break;
             case 'switchPause':
@@ -140,8 +162,9 @@
             return;
         }
         var b = at(sc.buttons[P.sel] || sc.buttons[0]);
-        // the cursor's tip in the lower right part of the button, clear of its centered label
-        var tip = toPage(b.x + b.w * 0.28, b.y + b.h * 0.08);
+        // the cursor's tip in the lower right part of the button, clear of its centered label (sc.tip: other spot)
+        var f = sc.tip || [0.28, 0.08];
+        var tip = toPage(b.x + b.w * f[0], b.y + b.h * f[1]);
         var ok = false;
         if (bridge && bridge.cursorAt) { try { ok = bridge.cursorAt(tip[0], tip[1]); } catch (e) { } }
         if (ok) { if (hl) hl.style.display = 'none'; hoverAt(tip[0], tip[1]); return; }
@@ -191,8 +214,9 @@
         }
         var o = {clientX: x, clientY: y, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true};
         if (mouseOut) { mouseOut = false; c.dispatchEvent(new PointerEvent('pointerenter', o)); }
-        o.bubbles = true;
-        c.dispatchEvent(new PointerEvent('pointermove', o));
+        // no synthetic pointermove: the app sends real mouse moves, and Chrome 113 (older WebViews) gives synthetic
+        // events a wrong offsetX/offsetY (halved), which made the game's pointer jump back and forth (hover sound
+        // repeating while the cursor moved)
         watchCursor(c);
     }
     window.__mwPointer = hoverAt;
@@ -252,17 +276,17 @@
                         s = (s + (action === 'left' ? n - 1 : 1)) % n;
                         if (!lock[s]) break;
                     }
-                    P.sel = s; place();
+                    P.sel = s; place(); ensureHover(P.scene, 0);
                 }
                 return true;
             case 'up': case 'down':
-                if (!sc.row && n > 1) { P.sel = (P.sel + (action === 'up' ? n - 1 : 1)) % n; place(); }
+                if (!sc.row && n > 1) { P.sel = (P.sel + (action === 'up' ? n - 1 : 1)) % n; place(); ensureHover(P.scene, 0); }
                 return true;
             case 'ok':
                 if (P.ready) clickButton(sc.buttons[P.sel]);
                 return true;
             case 'home':   // the stick had moved the cursor away: back to the first button
-                P.sel = P.sel0 || 0; place(); return true;
+                P.sel = P.sel0 || 0; place(); ensureHover(P.scene, 0); return true;
             case 'back':
                 if (sc.back !== undefined) clickButton(sc.buttons[sc.back]);
                 return true;

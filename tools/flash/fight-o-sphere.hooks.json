@@ -1184,5 +1184,11 @@
   "method": "endLoading",
   "event": "levelReady",
   "note": "the level is loaded: the PLAY button can be clicked (the navigation cursor shows up then)"
+ },
+ {
+  "class": "^net\\.yamago\\.gui\\.Screen$",
+  "method": "ready",
+  "event": "screenReady",
+  "note": "a screen finished its opening transition: the navigation cursor comes back on its first button"
  }
 ]

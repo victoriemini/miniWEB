@@ -2263,8 +2263,8 @@ public class PlayerActivity extends Activity {
         placeCursor();
         showCursor();
         if (patchMenu) cursorFree = true;
+        if (!cursorPressed) pointerToPack();   // first: after a touch the page puts the mouse back on the stage
         sendMouse(cursorPressed ? MotionEvent.ACTION_MOVE : MotionEvent.ACTION_HOVER_MOVE);
-        if (!cursorPressed) pointerToPack();
         ui.postDelayed(cursorMover, 16);
     }
 
