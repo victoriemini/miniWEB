@@ -4,6 +4,16 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.24
+
+- O gamepad na tela agora pode mudar conforme a tela do jogo: só os botões que servem naquela tela aparecem, com ícones no lugar das letras. Os outros somem com uma transição suave, e um botão que está sendo apertado só some depois que você solta.
+- Fight-O-Sphere:
+  - título, história e abertura da fase: só o A, com ✓;
+  - seleção de fases, vitória e derrota: D-pad e A (✓);
+  - fase: D-pad, espada no A (ataca) e seta no B (pula);
+  - menu de pausa do jogo: D-pad, A (✓) e B (voltar).
+- Ícones do Tabler Icons (licença MIT). Os patches dos jogos também podem trazer ícones próprios.
+
 ## 0.15.23
 
 - Fight-O-Sphere com controle ou gamepad na tela: o próprio jogo acende o botão selecionado, sem precisar do mouse do app por baixo. Funciona no título, na seleção de fases e no menu do jogo.
