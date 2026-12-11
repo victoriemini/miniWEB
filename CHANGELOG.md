@@ -4,6 +4,11 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.17.3
+
+- Para os criadores de remaster: as instruções do jogo podem mostrar o botão certo para cada jeito de jogar. No toque, aparece o mesmo ícone ou letra do botão do controle na tela. No controle físico, aparece o botão do controle, com os símbolos do PlayStation e as letras do Nintendo na posição certa. No teclado, fica a arte original. O desenho no jogo vem nas próximas versões dos remasters.
+- Ícones novos do controle na tela: os símbolos do PlayStation (xis, círculo, quadrado e triângulo).
+
 ## 0.17.2
 
 - Novo jeito de jogar por toque nos remasters: com a tela deitada, os menus do jogo ficam sem o controle na tela, e é só tocar nos botões do próprio jogo, sem destaque. Na fase, o controle na tela aparece como antes.

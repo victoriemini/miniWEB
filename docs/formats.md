@@ -108,5 +108,15 @@ and tells the app the screen again. The clocks the page sees (`performance.now`,
   sends it). The window event `miniweb:keymap` (`detail = {family, mode}`) fires when the mapping, the gamepad family
   or the input mode changes.
 
+- `keyGlyph(code)`: what an on-screen instruction shows for a key in the current input mode, as JSON (with `code`,
+  `button`, `family`, `mode`). Touch (the on-screen gamepad): the pad button that sends the key as the pad draws it in
+  gameplay (state `game`, else the state showing the most controls): `{kind: "icon", name, size: 24, stroke: 2, path}`
+  when it has an icon there, else `{kind: "text", text}` (its letter). Gamepad: the physical button by family
+  (PlayStation face buttons as the icons `ps-cross`, `ps-circle`, `ps-square`, `ps-triangle`; Nintendo letters swapped
+  by position, since Android's A is the south button, Nintendo's B; others as text). Keyboard, or no button sends the
+  key: `{kind: "original"}` (the game's own art). `path` is the icon flattened to absolute `M x y L x y … Z` commands in
+  its 24-unit box, for Flash `Graphics.moveTo`/`lineTo` with a round-capped stroke of 2 units. Changes come with
+  `miniweb:keymap`.
+
 In `patch.json`, a `replace` text may hold `{Key:<code>}` (for example `{Key:Space}`, `{Key:KeyZ}`): the label of the
 button that sends that key, or nothing. `{Space}` is the same as `{Key:Space}`.

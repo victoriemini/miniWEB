@@ -38,6 +38,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.brotli.dec.BrotliInputStream;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -562,6 +563,101 @@ public class PlayerActivity extends Activity {
     String keyButtonLabel(String code) {
         String b = keyToButton.get(KeyEvent.keyCodeToString(keyCodeForDom(code)));
         return b == null ? null : Controls.buttonLabel(this, b);
+    }
+
+    private JSONObject keyGlyph(String code) throws Exception {
+        String b = keyToButton.get(KeyEvent.keyCodeToString(keyCodeForDom(code)));
+        InputDevices.Info in = input;
+        JSONObject r = new JSONObject().put("code", code).put("button", b == null ? "" : b)
+                .put("family", in.family).put("mode", in.mode);
+        if (b == null || InputDevices.KEYBOARD.equals(in.mode)) return r.put("kind", "original");
+        if (InputDevices.TOUCH.equals(in.mode)) {
+            GamePatch pk = pack;
+            JSONObject tp = pk != null ? pk.json.optJSONObject("touchPad") : null;
+            String icon = padIconFor(tp, b);
+            JSONObject g = icon != null ? iconGlyph(icon, pk.id) : null;
+            if (g != null) return copy(g, r);
+            return r.put("kind", "text").put("text", b.startsWith("DPAD_") ? Controls.buttonLabel(this, b) : b);
+        }
+        // a physical gamepad
+        String[] face = {"A", "B", "X", "Y"};
+        int i = java.util.Arrays.asList(face).indexOf(b);
+        if (i >= 0 && "playstation".equals(in.family)) {
+            JSONObject g = iconGlyph(new String[]{"ps-cross", "ps-circle", "ps-square", "ps-triangle"}[i], null);
+            if (g != null) return copy(g, r);
+        }
+        if (i >= 0 && "nintendo".equals(in.family)) return r.put("kind", "text").put("text", new String[]{"B", "A", "Y", "X"}[i]);
+        return r.put("kind", "text").put("text", Controls.buttonLabel(this, b));
+    }
+
+    private static JSONObject copy(JSONObject from, JSONObject to) throws Exception {
+        for (Iterator<String> it = from.keys(); it.hasNext(); ) { String k = it.next(); to.put(k, from.get(k)); }
+        return to;
+    }
+
+    /** Icon of a pad button in the gameplay state: the "game" state, else the one that shows the most controls. */
+    private static String padIconFor(JSONObject touchPad, String button) {
+        JSONObject states = touchPad != null ? touchPad.optJSONObject("states") : null;
+        if (states == null) return null;
+        JSONObject best = states.optJSONObject("game");
+        if (best == null) {
+            int most = -1;
+            for (Iterator<String> it = states.keys(); it.hasNext(); ) {
+                JSONObject st = states.optJSONObject(it.next());
+                JSONArray show = st != null ? st.optJSONArray("show") : null;
+                int n = show != null ? show.length() : 0;
+                if (st != null && n > most) { most = n; best = st; }
+            }
+        }
+        JSONObject icons = best != null ? best.optJSONObject("icons") : null;
+        String n = icons != null ? icons.optString(button, "") : "";
+        return n.isEmpty() ? null : n;
+    }
+
+    /** {kind: "icon", name, size, stroke, path}: the pack's icons/<name>.svg, else assets/pad/icons, flattened. */
+    private JSONObject iconGlyph(String name, String packId) throws Exception {
+        if (!name.matches("[a-z0-9-]+")) return null;
+        String[] where = packId != null ? new String[]{"patches/" + packId + "/icons/", "pad/icons/"} : new String[]{"pad/icons/"};
+        for (String dir : where) {
+            SvgIcon ic;
+            try (InputStream in = getAssets().open(dir + name + ".svg")) {
+                ic = SvgIcon.parse(new String(Library.readBytes(in), StandardCharsets.UTF_8));
+            } catch (IOException e) {
+                continue;
+            }
+            StringBuilder d = new StringBuilder();
+            android.graphics.PathMeasure pm = new android.graphics.PathMeasure(ic.path, false);
+            float[] pt = new float[2];
+            float step = ic.size / 96f;   // a quarter unit in a 24-unit box: smooth at any size an instruction uses
+            do {
+                float len = pm.getLength();
+                if (len <= 0) continue;
+                int n = Math.max(1, (int) Math.ceil(len / step));
+                java.util.List<float[]> pts = new java.util.ArrayList<>();
+                for (int k = 0; k <= n; k++) {
+                    pm.getPosTan(len * k / n, pt, null);
+                    float[] q = {pt[0], pt[1]};
+                    int m = pts.size();
+                    if (m >= 2) {   // a point on the line of the last two replaces the last one (straight runs: 2 points)
+                        float[] a = pts.get(m - 2), b = pts.get(m - 1);
+                        float cross = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+                        float base = (float) Math.hypot(q[0] - a[0], q[1] - a[1]);
+                        if (base > 0 && Math.abs(cross) / base < ic.size / 1200f) { pts.set(m - 1, q); continue; }   // 0.02 units
+                    }
+                    pts.add(q);
+                }
+                for (int k = 0; k < pts.size(); k++)
+                    d.append(k == 0 ? "M" : "L").append(fmt(pts.get(k)[0])).append(' ').append(fmt(pts.get(k)[1]));
+                if (pm.isClosed()) d.append("Z");
+            } while (pm.nextContour());
+            return new JSONObject().put("kind", "icon").put("name", name).put("size", ic.size).put("stroke", 2).put("path", d.toString());
+        }
+        return null;
+    }
+
+    private static String fmt(float v) {
+        String s = String.format(Locale.ROOT, "%.2f", v);
+        return s.contains(".") ? s.replaceAll("0+$", "").replaceAll("\\.$", "") : s;
     }
 
     /** DOM KeyboardEvent.code ("KeyZ", "Digit1", "ShiftLeft", "Space") or a profile key name to an Android key code. */
@@ -2060,6 +2156,27 @@ public class PlayerActivity extends Activity {
          * button sends it), label (translated, e.g. "Start"), family ("xbox", "playstation", "nintendo" or ""),
          * mode}. Changes (profile, gamepad family, input mode) fire window event "miniweb:keymap".
          */
+        /**
+         * Pack script: what an on-screen instruction should show for a key, in the current input mode, as JSON.
+         * - touch (the on-screen gamepad): the pad button that sends it, as the pad draws it in gameplay (the "game"
+         *   state, else the state showing the most controls): {kind: "icon", name, size: 24, stroke: 2, path} when
+         *   that button has an icon there, else {kind: "text", text: its letter};
+         * - gamepad: the physical button, by family: PlayStation face buttons as icons (ps-cross, ps-circle,
+         *   ps-square, ps-triangle), Nintendo letters swapped by position (Android A = Nintendo B), others as text;
+         * - keyboard, or no button sends the key: {kind: "original"} (keep the game's art).
+         * path is the icon flattened to absolute "M x y L x y ..." commands in its 24-unit box (stroke 2, round caps
+         * and joins), ready for Flash Graphics moveTo/lineTo. Every result also has code, button, family and mode.
+         * Changes come with the window event "miniweb:keymap".
+         */
+        @JavascriptInterface
+        public String keyGlyph(String code) {
+            try {
+                return PlayerActivity.this.keyGlyph(code).toString();
+            } catch (Exception e) {
+                return "{\"kind\":\"original\"}";
+            }
+        }
+
         @JavascriptInterface
         public String keyLabel(String code) {
             String b = keyToButton.get(KeyEvent.keyCodeToString(keyCodeForDom(code)));
