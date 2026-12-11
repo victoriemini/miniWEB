@@ -191,6 +191,15 @@
     <string name="page_open_failed">Não consegui abrir a página: %1$s</string>
     <string name="pause_hint">Voltar ou B: continuar o jogo</string>
     <string name="pause_resume">Continuar</string>
+    <string name="pause_title">PAUSA</string>
+    <string name="savestate_save">Salvar estado</string>
+    <string name="savestate_load">Carregar estado</string>
+    <string name="savestate_slot">Slot %1$d</string>
+    <string name="savestate_empty">vazio</string>
+    <string name="savestate_saved">Estado %1$d salvo (vale até fechar o jogo)</string>
+    <string name="savestate_loaded">Estado %1$d carregado</string>
+    <string name="savestate_busy">O jogo está carregando dados. Tente de novo daqui a pouco.</string>
+    <string name="savestate_failed">Não deu para salvar ou carregar o estado (%1$s)</string>
     <string name="play">Jogar</string>
     <string name="play_a_bit">Jogue um pouco (passe da tela de título) para o app pegar todos os arquivos. Depois toque em Concluir.</string>
     <string name="play_button">▶  Jogar</string>
@@ -238,7 +247,7 @@
     <string name="save_pick_folder">(escolha a pasta)</string>
     <string name="save_restored">Save restaurado</string>
     <string name="saves">Saves</string>
-    <string name="saves_desc">O save do jogo é copiado para &lt;nome&gt;.sav.json ao sair, ao pausar e a cada minuto, e restaurado ao abrir. Savestate não existe em jogo web.</string>
+    <string name="saves_desc">O save do jogo é copiado para &lt;nome&gt;.sav.json ao sair, ao pausar e a cada minuto, e restaurado ao abrir. Jogos Flash têm savestate no menu de pausa, que vale até fechar o jogo.</string>
     <string name="saves_storage">Saves e armazenamento</string>
     <string name="saving">Salvando…</string>
     <string name="screen">Tela</string>
@@ -265,7 +274,7 @@
     <string name="setup_folders_desc">Escolha as pastas onde ficam seus arquivos .web e .swf.</string>
     <string name="setup_folders_line">Pastas de jogos: %1$d</string>
     <string name="setup_restore_finish">Restaurar backup e terminar</string>
-    <string name="setup_saves_desc">O miniWEB copia o save de cada jogo para um arquivo .sav.json ao sair e o restaura ao abrir. Assim o save vai para o Syncthing e sobrevive se o app for reinstalado. (Savestate não existe em jogo web.)</string>
+    <string name="setup_saves_desc">O miniWEB copia o save de cada jogo para um arquivo .sav.json ao sair e o restaura ao abrir. Assim o save vai para o Syncthing e sobrevive se o app for reinstalado. (Jogos Flash também têm savestate no menu de pausa, que vale até fechar o jogo.)</string>
     <string name="setup_saves_line">Saves: %1$s</string>
     <string name="setup_start">Começar</string>
     <string name="setup_step">Passo %1$d de %2$d</string>

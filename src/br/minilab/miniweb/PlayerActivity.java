@@ -176,6 +176,11 @@ public class PlayerActivity extends Activity {
     private Button pauseMenuFirst;
     private boolean paused = false;
     private android.graphics.Bitmap pauseShot;
+    /** Savestates: the slots live in the game page (savestate.js); here only their thumbnail and time. */
+    private static final int STATE_SLOTS = 3;
+    private Button stateSaveItem, stateLoadItem;
+    private final android.graphics.Bitmap[] stateShots = new android.graphics.Bitmap[STATE_SLOTS + 1];
+    private final long[] stateTimes = new long[STATE_SLOTS + 1];
     private final Runnable selectStart = () -> {
         if (keyButtons[8] > 0 && keyButtons[9] > 0) exitGame();
     };
@@ -426,7 +431,7 @@ public class PlayerActivity extends Activity {
         bg.setColor(Ui.BACKGROUND);
         bg.setCornerRadius(Ui.dp(this, 20));
         box.setBackground(bg);
-        TextView pauseLabel = Ui.textView(this, "PAUSA", 13, Ui.ACCENT);
+        TextView pauseLabel = Ui.textView(this, getString(R.string.pause_title), 13, Ui.ACCENT);
         pauseLabel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         pauseLabel.setLetterSpacing(0.12f);
         box.addView(pauseLabel);
@@ -443,6 +448,11 @@ public class PlayerActivity extends Activity {
             exportSave();
             Toast.makeText(this, getString(R.string.game_saved), Toast.LENGTH_SHORT).show();
         });
+        // savestates (Ruffle games): shown when the page says it supports them
+        stateSaveItem = item(box, getString(R.string.savestate_save), false, () -> chooseState(true));
+        stateLoadItem = item(box, getString(R.string.savestate_load), false, () -> chooseState(false));
+        stateSaveItem.setVisibility(View.GONE);
+        stateLoadItem.setVisibility(View.GONE);
         final Button[] padItem = new Button[1];
         padItem[0] = item(box, padModeLabel(), false, () -> {
             Prefs.setPadShow(this, !Prefs.padShow(this));
@@ -452,6 +462,7 @@ public class PlayerActivity extends Activity {
         item(box, getString(R.string.reload_game), false, () -> {
             exportSave();
             closePauseMenu();
+            clearStates();
             ui.postDelayed(() -> { if (web != null) web.reload(); }, 600);
         });
         item(box, getString(R.string.exit), false, this::confirmExit);
@@ -559,6 +570,11 @@ public class PlayerActivity extends Activity {
             menu.setAlpha(0f);
             menu.animate().alpha(1f).setDuration(120).start();
             web.evaluateJavascript("window.__miniwebPause&&window.__miniwebPause()", null);
+            web.evaluateJavascript("window.__mwSavestate?__mwSavestate.supported():'no'", r -> {
+                int v = "\"true\"".equals(r) ? View.VISIBLE : View.GONE;
+                stateSaveItem.setVisibility(v);
+                stateLoadItem.setVisibility(v);
+            });
             // Flash game: Ruffle pauses internally; WebView.onPause() with its WebGL alive freezes the app drawing
             if (swfUrl == null && !flashpoint) web.onPause();
             // the patch's menu clicks are real touches, which put the window in touch mode: plain requestFocus()
@@ -622,6 +638,92 @@ public class PlayerActivity extends Activity {
         enterFullscreen();
     }
 
+    private void clearStates() {
+        java.util.Arrays.fill(stateShots, null);
+        java.util.Arrays.fill(stateTimes, 0L);
+    }
+
+    /** Slot list (thumbnail and time) to save into or load from. */
+    private void chooseState(final boolean save) {
+        final Integer[] slots = new Integer[STATE_SLOTS];
+        for (int i = 0; i < STATE_SLOTS; i++) slots[i] = i + 1;
+        final java.text.DateFormat time = android.text.format.DateFormat.getTimeFormat(this);
+        android.widget.ArrayAdapter<Integer> rows = new android.widget.ArrayAdapter<Integer>(this, 0, slots) {
+            @Override public boolean isEnabled(int pos) { return save || stateTimes[pos + 1] != 0; }
+            @Override public View getView(int pos, View old, android.view.ViewGroup parent) {
+                int n = pos + 1, pad = Ui.dp(getContext(), 10);
+                LinearLayout row = new LinearLayout(getContext());
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(pad * 2, pad, pad * 2, pad);
+                android.widget.ImageView img = new android.widget.ImageView(getContext());
+                img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                img.setBackgroundColor(Color.rgb(30, 27, 40));
+                if (stateShots[n] != null) img.setImageBitmap(stateShots[n]);
+                row.addView(img, new LinearLayout.LayoutParams(Ui.dp(getContext(), 96), Ui.dp(getContext(), 54)));
+                String when = stateTimes[n] == 0 ? getString(R.string.savestate_empty) : time.format(new java.util.Date(stateTimes[n]));
+                TextView t = Ui.textView(getContext(), getString(R.string.savestate_slot, n) + "  ·  " + when, 16,
+                        isEnabled(pos) ? Color.WHITE : Ui.TEXT2);
+                t.setPadding(pad * 2, 0, 0, 0);
+                row.addView(t);
+                return row;
+            }
+        };
+        Ui.dialog(this)
+                .setTitle(getString(save ? R.string.savestate_save : R.string.savestate_load))
+                .setAdapter(rows, (d, pos) -> {
+                    if (save) saveState(pos + 1); else loadState(pos + 1);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void saveState(final int slot) {
+        if (web == null) return;
+        final android.graphics.Bitmap shot = pauseShot;
+        web.evaluateJavascript("__mwSavestate.save(" + slot + ")", r -> {
+            String err = stateError(r);
+            DebugLog.log("STATE", "save " + slot + ": " + r);
+            if (err != null) {
+                toast(err);
+                return;
+            }
+            stateTimes[slot] = System.currentTimeMillis();
+            stateShots[slot] = shot == null ? null : android.graphics.Bitmap.createScaledBitmap(shot, Ui.dp(this, 192),
+                    Math.max(1, Ui.dp(this, 192) * shot.getHeight() / Math.max(1, shot.getWidth())), true);
+            toast(getString(R.string.savestate_saved, slot));
+            closePauseMenu();
+        });
+    }
+
+    private void loadState(final int slot) {
+        if (web == null) return;
+        web.evaluateJavascript("__mwSavestate.load(" + slot + ")", r -> {
+            String err = stateError(r);
+            DebugLog.log("STATE", "load " + slot + ": " + r);
+            if (err != null) {
+                toast(err);
+                return;
+            }
+            toast(getString(R.string.savestate_loaded, slot));
+            closePauseMenu();
+        });
+    }
+
+    /** null if the JS result says ok, else the message to show. */
+    private String stateError(String result) {
+        try {
+            Object v = new org.json.JSONTokener(result).nextValue();
+            JSONObject o = new JSONObject(String.valueOf(v));
+            if (o.optBoolean("ok")) return null;
+            String e = o.optString("error");
+            if ("busy".equals(e)) return getString(R.string.savestate_busy);
+            return getString(R.string.savestate_failed, e);
+        } catch (Exception ex) {
+            return getString(R.string.savestate_failed, String.valueOf(result));
+        }
+    }
+
     private void useShotAsCover() {
         final android.graphics.Bitmap bm = pauseShot;
         if (bm == null) {
@@ -647,6 +749,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void open(Intent i) {
+        clearStates();
         stopPlayTimer();
         gameRunning = false;
         inputAnnounced = false;
@@ -1324,13 +1427,15 @@ public class PlayerActivity extends Activity {
             + "l[0].style.cssText+=';position:fixed!important;left:0!important;top:0!important;width:100vw!important;"
             + "height:100vh!important;z-index:2147483647;background:#000';document.documentElement.style.background='#000';}"
             + "[300,1000,2500].forEach(function(t){setTimeout(__mwFit,t);});"
-            + "</script><script src=\"" + RUFFLE + "ruffle.js\"></script>";
+            + "</script><script src=\"" + RUFFLE + "savestate.js\"></script><script src=\"" + RUFFLE + "ruffle.js\"></script>";
 
     /** Ruffle files (assets/ruffle in the APK). */
     private WebResourceResponse serveRuffle(String asset, Map<String, String> headers) {
         if (!asset.matches("[A-Za-z0-9._-]+")) return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
         try {
-            return response(mimeType(asset), 200, "OK", headers, getAssets().open("ruffle/" + asset));
+            // savestate.js is ours (assets/miniweb), served next to Ruffle
+            String file = asset.equals("savestate.js") ? "miniweb/savestate.js" : "ruffle/" + asset;
+            return response(mimeType(asset), 200, "OK", headers, getAssets().open(file));
         } catch (IOException e) {
             Log.w(TAG, "ruffle: missing " + asset);
             return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
@@ -1436,6 +1541,7 @@ public class PlayerActivity extends Activity {
                 + "openUrlMode:'deny',allowFullscreen:false,polyfills:false,backgroundColor:'#000000',logLevel:'warn',"
                 // Ruffle drops to low quality on phones; gaming handhelds can handle high
                 + "quality:'high'};</script>"
+                + "<script src=\"" + RUFFLE + "savestate.js\"></script>"
                 + "<script src=\"" + RUFFLE + "ruffle.js\"></script></head><body><script>"
                 + "(function(){var p=window.RufflePlayer.newest().createPlayer();document.body.appendChild(p);"
                 // no "hardware acceleration" notice (shown with software GPU, and it links outside)

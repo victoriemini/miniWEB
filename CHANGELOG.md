@@ -4,6 +4,12 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.16.0
+
+- Savestates nos jogos Flash: no menu de pausa, **Salvar estado** e **Carregar estado**, com 3 slots, cada um com miniatura e hora. Funciona em qualquer tela, inclusive no meio da fase, e salvar ou carregar leva uma fração de segundo.
+- Os estados valem até fechar o jogo (ainda não vão para arquivo). Se o jogo estiver baixando dados, o app pede para tentar de novo em seguida.
+- O menu de pausa agora aparece traduzido ("PAUSED" em inglês, "PAUSA" em português).
+
 ## 0.15.25
 
 - Jogos Shockwave (Director, `.dcr`) agora rodam, no DirPlayer embutido (emulador do Shockwave Player em WebAssembly, licença GPL-3.0).
