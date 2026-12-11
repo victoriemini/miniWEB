@@ -196,10 +196,13 @@
     <string name="savestate_load">Load state</string>
     <string name="savestate_slot">Slot %1$d</string>
     <string name="savestate_empty">empty</string>
-    <string name="savestate_saved">State %1$d saved (it lasts until the game is closed)</string>
+    <string name="savestate_saved">State %1$d saved</string>
     <string name="savestate_loaded">State %1$d loaded</string>
     <string name="savestate_busy">The game is loading data. Try again in a moment.</string>
     <string name="savestate_failed">Could not save or load the state (%1$s)</string>
+    <string name="savestate_saving">Saving the state…</string>
+    <string name="savestate_loading">Loading the state…</string>
+    <string name="savestate_incompatible">This state is from another version of the Flash engine (Ruffle) and can\'t be loaded.</string>
     <string name="play">Play</string>
     <string name="play_a_bit">Play a little (get past the title screen) so the app grabs every file. Then tap Finish.</string>
     <string name="play_button">▶  Play</string>
@@ -247,7 +250,7 @@
     <string name="save_pick_folder">(choose the folder)</string>
     <string name="save_restored">Save restored</string>
     <string name="saves">Saves</string>
-    <string name="saves_desc">The game save is copied to &lt;name&gt;.sav.json on exit, on pause and every minute, and restored on launch. Flash games have savestates in the pause menu; they last until the game is closed.</string>
+    <string name="saves_desc">The game save is copied to &lt;name&gt;.sav on exit, on pause and every minute, and restored on launch. Flash games have savestates in the pause menu, saved next to it as &lt;name&gt;.state1, .state2 and .state3.</string>
     <string name="saves_storage">Saves and storage</string>
     <string name="saving">Saving…</string>
     <string name="screen">Screen</string>
@@ -274,7 +277,7 @@
     <string name="setup_folders_desc">Choose the folders that hold your .web and .swf files.</string>
     <string name="setup_folders_line">Game folders: %1$d</string>
     <string name="setup_restore_finish">Restore backup and finish</string>
-    <string name="setup_saves_desc">miniWEB copies each game\'s save to a .sav.json file on exit and restores it on launch, so the save can go through Syncthing and survives a reinstall. (Flash games also have savestates in the pause menu, which last until the game is closed.)</string>
+    <string name="setup_saves_desc">miniWEB copies each game\'s save to a .sav file on exit and restores it on launch, so the save can go through Syncthing and survives a reinstall. (Flash games also have savestates in the pause menu, saved the same way.)</string>
     <string name="setup_saves_line">Saves: %1$s</string>
     <string name="setup_start">Start</string>
     <string name="setup_step">Step %1$d of %2$d</string>

@@ -97,25 +97,56 @@ final class Prefs {
     static String customSaveDir(Context c) { return sp(c).getString("saveDir", ""); }
     static void setCustomSaveDir(Context c, String p) { sp(c).edit().putString("saveDir", p).apply(); }
 
+    /** Save file extension (JSON inside, like other emulators' .sav hold their own formats). */
+    static final String SAV = ".sav";
+    /** Extension up to 0.16.0, renamed to .sav when found. */
+    static final String SAV_LEGACY = ".sav.json";
+
     /**
      * Save file of a game. gamePath may be null (opened only as content://).
      * In folders the user sees (next to the game, custom) the file uses the game name;
      * in the data folder, the key (survives renaming the game).
+     * Savestates sit next to it: <name>.state1, .state2, ... (RetroArch's naming).
      */
     static File saveFile(Context c, String gamePath, String baseName, String gameKey) {
+        File d = saveDir(c, gamePath);
+        // the name may be a title ("Adventure Time: ..."): characters shared storage refuses become "_"
+        return migrated(new File(d, (d == null || isDataSaves(c, d) ? GameId.fileFor(gameKey) : Controls.safeFileName(baseName)) + SAV));
+    }
+
+    /** Savestate file of slot n, next to the save file. */
+    static File stateFile(File saveFile, int slot) {
+        String n = saveFile.getName();
+        return new File(saveFile.getParentFile(), n.substring(0, n.length() - SAV.length()) + ".state" + slot);
+    }
+
+    private static File saveDir(Context c, String gamePath) {
         String mode = saveMode(c);
         if (SAVE_NEXT_TO_GAME.equals(mode) && gamePath != null && canReadFiles()) {
             File parent = new File(gamePath).getParentFile();
-            if (parent != null) return new File(parent, baseName + ".sav.json");
+            if (parent != null) return parent;
         }
         if (SAVE_CUSTOM.equals(mode) && canReadFiles()) {
             String p = customSaveDir(c);
             if (!p.isEmpty()) {
                 File d = new File(p);
-                if (d.isDirectory() || d.mkdirs()) return new File(d, baseName + ".sav.json");
+                if (d.isDirectory() || d.mkdirs()) return d;
             }
         }
-        return new File(subDir(c, "saves"), GameId.fileFor(gameKey) + ".sav.json");
+        return subDir(c, "saves");
+    }
+
+    private static boolean isDataSaves(Context c, File d) {
+        return d.equals(subDir(c, "saves"));
+    }
+
+    /** A <name>.sav.json from 0.16.0 or older becomes <name>.sav. */
+    private static File migrated(File sav) {
+        if (sav.exists()) return sav;
+        String p = sav.getPath();
+        File old = new File(p.substring(0, p.length() - SAV.length()) + SAV_LEGACY);
+        if (old.exists() && !old.renameTo(sav)) return old;
+        return sav;
     }
 
     static String saveDescription(Context c) {

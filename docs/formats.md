@@ -1,0 +1,86 @@
+# miniWEB file formats
+
+These formats are the contract between miniWEB on every platform (Android today; desktop, iOS and a libretro core
+are planned). Any build must read what another build wrote. Change a format only by bumping its version field and
+keeping the reader of the old one.
+
+Names follow what emulator users already know: RetroArch's `.state1`, `.state2`... with a `.png` thumbnail beside
+each, and `.sav` for in-game saves (like most emulators, the extension names the purpose, not the encoding).
+
+## `.web`: game package
+
+A `.zip` with another extension. The player opens the shallowest `index.html`. With no `index.html`, a `.swf`
+(Flash, played in Ruffle) or `.dcr`/`.dir`/`.dxr` (Shockwave, played in DirPlayer) inside is opened instead.
+A loose `.swf` also opens, and files next to it are served too.
+
+Optional `miniweb.json` next to `index.html`, the game's metadata and settings:
+
+```json
+{"id": "itch:123456", "description": "Shown on the game page", "author": "Studio", "gamepad": true,
+ "cursor": false, "orientation": "landscape", "cover": "cover.png", "keyboard": {"A": "Space", "DPAD_UP": "ArrowUp"}}
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | `source:id`; fixes the game's identity (saves, settings, cover) even if the content changes in an update. Without it, the identity is a hash of the content. |
+| `description`, `author` | Game page text. |
+| `gamepad` | The game reads the Gamepad API itself. |
+| `cursor` | Move a cursor with the analog stick (mouse games). |
+| `orientation` | `landscape`, `portrait` or `free`. |
+| `cover` | Image inside the package used as the cover. |
+| `keyboard` | Gamepad button → `KeyboardEvent.code`, for keyboard-only games. Buttons: `A B X Y L1 R1 L2 R2 SELECT START DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT`. |
+
+Portuguese keys from early versions (`descricao`, `autor`, `orientacao` with `paisagem`/`retrato`/`livre`, `capa`,
+`teclado`) are still read.
+
+## `.sav`: in-game save
+
+The game's own storage (localStorage and IndexedDB; Flash SharedObjects live in localStorage), as UTF-8 JSON:
+
+```json
+{"miniweb": 1, "ls": {"key": "value"}, "idb": [{"name": "db", "version": 1, "stores": [...]}]}
+```
+
+- `ls`: localStorage, key → string.
+- `idb`: one entry per database: `name`, `version`, and `stores`, each with `name`, `keyPath`, `autoIncrement`,
+  `indexes` (`name`, `keyPath`, `unique`, `multiEntry`) and `recs` (`k`, `v`: key and value, typed-encoded so binary
+  data and dates survive JSON).
+
+Written on exit, on pause and every minute; restored on launch. In folders the user sees, it's named after the game
+(`<name>.sav`, characters storage refuses such as `:` become `_`); in the app's data folder, after the game's id.
+Files named `<name>.sav.json` (up to 0.16.0) are renamed to `.sav` when found.
+
+## `.state1`, `.state2`, `.state3`: savestate (Flash)
+
+The whole running game at one moment, next to the `.sav`: `<name>.state<slot>`, with the thumbnail
+`<name>.state<slot>.png` beside it.
+
+```
+"MWSTATE1"                      8 bytes, uncompressed
+deflate-raw stream of:
+  u32 little-endian             header length
+  header                        UTF-8 JSON (below)
+  blobs                         concatenated (GL contents), indexed by header.blobs
+  memory pages                  64 KiB each, in header.pages order
+```
+
+Header fields:
+
+| Field | Meaning |
+|---|---|
+| `format` | `1`. |
+| `engine` | File name of Ruffle's `.wasm`, which carries a content hash. A state only loads into the same build. |
+| `time`, `vtime` | Wall clock (ms) and the engine's clock (`performance.now`) at the moment of the state. |
+| `length`, `pages` | Size of the wasm memory and the indices of its non-zero pages (the others are zero). |
+| `table`, `slots` | Length of wasm-bindgen's externref table and a description of each entry: `{v}` a plain value, `{s}` a page singleton (`window`, `localStorage`...), `{m: type}` an object the engine creates while starting (mapped by slot), `{c: [a, b, cnt]}` a closure (mapped by slot, given these pointers), `{g: i}` WebGL object `i`, `{ab: [channels, length, rate]}` an AudioBuffer, `{an: 1}` an audio source node. |
+| `gl`, `glCtx` | WebGL objects (buffers with contents, textures with pixels, shaders with source, programs with uniforms, samplers, VAOs, framebuffers, renderbuffers) and the table slot of each one's context. |
+| `audio` | `[nodeSlot, closureSlot]` per audio buffer node: the closure that refills and schedules the next buffer. |
+| `wbg` | Exported Rust objects (`[creation order, class, pointer]`). |
+| `ctxTime` | The AudioContext clock at the moment of the state. |
+| `blobs` | `[offset, length]` of each blob. |
+
+How a state loads into a fresh page: the engine starts as usual, so the objects it creates while starting sit in the
+same table slots as in the saved page; WebGL objects and audio buffers are recreated from their descriptions; the
+memory and table are put back; the clocks are set back to the state's moment; focus and pointer state are sent again.
+The implementation is `assets/miniweb/savestate.js`; it runs in any browser engine, so the same file loads on every
+platform with the same Ruffle build.

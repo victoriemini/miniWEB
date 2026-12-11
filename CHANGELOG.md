@@ -4,6 +4,15 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.17.0
+
+- Os savestates dos jogos Flash agora são arquivos: continuam lá depois de fechar o jogo, de reiniciar o aparelho ou de reinstalar o app. Ficam ao lado do save, como `<nome>.state1`, `.state2` e `.state3`, cada um com a miniatura `.png` (o mesmo padrão do RetroArch), e vão pelo Syncthing.
+- A lista de slots mostra a miniatura, a data e a hora de cada estado.
+- Salvar mostra "Salvando o estado…" enquanto grava o arquivo. Na mesma sessão, carregar continua instantâneo.
+- O save do jogo agora se chama `<nome>.sav` (o conteúdo continua sendo JSON). Os `.sav.json` antigos são renomeados sozinhos na próxima vez que o jogo abrir.
+- Correção: jogos com caracteres como `:` no nome (por exemplo "Adventure Time: Righteous Quest 2") não gravavam o save na pasta escolhida.
+- Documentação dos formatos de arquivo do miniWEB (`docs/formats.md`), base para as versões em outras plataformas.
+
 ## 0.16.0
 
 - Savestates nos jogos Flash: no menu de pausa, **Salvar estado** e **Carregar estado**, com 3 slots, cada um com miniatura e hora. Funciona em qualquer tela, inclusive no meio da fase, e salvar ou carregar leva uma fração de segundo.

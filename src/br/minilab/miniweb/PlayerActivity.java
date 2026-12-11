@@ -66,7 +66,7 @@ import java.util.zip.ZipFile;
  * with a .swf inside and no index.html), which runs in Ruffle (Flash emulator in WebAssembly, bundled in the APK).
  * The game is served from a fake https origin (no server), the handheld buttons become a gamepad in the
  * Gamepad API (or keys, through the profile), the stick can move a mouse cursor, and the game save
- * (localStorage + IndexedDB) is copied to a .sav.json file.
+ * (localStorage + IndexedDB) is copied to a .sav file.
  */
 public class PlayerActivity extends Activity {
     private static final String TAG = "miniWEB";
@@ -176,11 +176,20 @@ public class PlayerActivity extends Activity {
     private Button pauseMenuFirst;
     private boolean paused = false;
     private android.graphics.Bitmap pauseShot;
-    /** Savestates: the slots live in the game page (savestate.js); here only their thumbnail and time. */
+    /**
+     * Savestates: <save name>.state1..3 next to the save, with a .png thumbnail beside each (RetroArch's naming).
+     * The page (savestate.js) also keeps the states of this session in memory, for instant loads.
+     */
     private static final int STATE_SLOTS = 3;
     private Button stateSaveItem, stateLoadItem;
-    private final android.graphics.Bitmap[] stateShots = new android.graphics.Bitmap[STATE_SLOTS + 1];
-    private final long[] stateTimes = new long[STATE_SLOTS + 1];
+    /** Slots saved or loaded in this page (in its memory). */
+    private final boolean[] stateInPage = new boolean[STATE_SLOTS + 1];
+    private android.app.Dialog stateBusy;
+    /** State file being received from the page (written to .tmp, renamed when complete). */
+    private java.io.OutputStream stateOut;
+    private File stateTmp;
+    /** First error writing the state file, shown in the failure message. */
+    private volatile String stateWriteError;
     private final Runnable selectStart = () -> {
         if (keyButtons[8] > 0 && keyButtons[9] > 0) exitGame();
     };
@@ -639,17 +648,34 @@ public class PlayerActivity extends Activity {
     }
 
     private void clearStates() {
-        java.util.Arrays.fill(stateShots, null);
-        java.util.Arrays.fill(stateTimes, 0L);
+        java.util.Arrays.fill(stateInPage, false);
+    }
+
+    private File stateFile(int slot) {
+        File sv = saveFile;
+        return sv == null ? null : Prefs.stateFile(sv, slot);
+    }
+
+    private static File thumbOf(File state) {
+        return new File(state.getPath() + ".png");
     }
 
     /** Slot list (thumbnail and time) to save into or load from. */
     private void chooseState(final boolean save) {
         final Integer[] slots = new Integer[STATE_SLOTS];
-        for (int i = 0; i < STATE_SLOTS; i++) slots[i] = i + 1;
+        final File[] files = new File[STATE_SLOTS + 1];
+        final android.graphics.Bitmap[] shots = new android.graphics.Bitmap[STATE_SLOTS + 1];
+        for (int i = 1; i <= STATE_SLOTS; i++) {
+            slots[i - 1] = i;
+            files[i] = stateFile(i);
+            File t = files[i] == null ? null : thumbOf(files[i]);
+            if (t != null && t.exists()) shots[i] = android.graphics.BitmapFactory.decodeFile(t.getPath());
+        }
+        final java.text.DateFormat date = android.text.format.DateFormat.getDateFormat(this);
         final java.text.DateFormat time = android.text.format.DateFormat.getTimeFormat(this);
         android.widget.ArrayAdapter<Integer> rows = new android.widget.ArrayAdapter<Integer>(this, 0, slots) {
-            @Override public boolean isEnabled(int pos) { return save || stateTimes[pos + 1] != 0; }
+            private boolean has(int n) { return stateInPage[n] || (files[n] != null && files[n].exists()); }
+            @Override public boolean isEnabled(int pos) { return save || has(pos + 1); }
             @Override public View getView(int pos, View old, android.view.ViewGroup parent) {
                 int n = pos + 1, pad = Ui.dp(getContext(), 10);
                 LinearLayout row = new LinearLayout(getContext());
@@ -659,9 +685,13 @@ public class PlayerActivity extends Activity {
                 android.widget.ImageView img = new android.widget.ImageView(getContext());
                 img.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
                 img.setBackgroundColor(Color.rgb(30, 27, 40));
-                if (stateShots[n] != null) img.setImageBitmap(stateShots[n]);
+                if (shots[n] != null) img.setImageBitmap(shots[n]);
                 row.addView(img, new LinearLayout.LayoutParams(Ui.dp(getContext(), 96), Ui.dp(getContext(), 54)));
-                String when = stateTimes[n] == 0 ? getString(R.string.savestate_empty) : time.format(new java.util.Date(stateTimes[n]));
+                String when = getString(R.string.savestate_empty);
+                if (files[n] != null && files[n].exists()) {
+                    java.util.Date d = new java.util.Date(files[n].lastModified());
+                    when = date.format(d) + " " + time.format(d);
+                }
                 TextView t = Ui.textView(getContext(), getString(R.string.savestate_slot, n) + "  ·  " + when, 16,
                         isEnabled(pos) ? Color.WHITE : Ui.TEXT2);
                 t.setPadding(pad * 2, 0, 0, 0);
@@ -678,46 +708,93 @@ public class PlayerActivity extends Activity {
                 .show();
     }
 
+    private void stateBusy(int text) {
+        if (stateBusy != null) stateBusy.dismiss();
+        stateBusy = text == 0 ? null : Ui.dialog(this).setMessage(getString(text)).setCancelable(false).show();
+    }
+
+    /** Saves in the page, then the page sends the file in pieces (Bridge.stateChunk) and reports (stateDone). */
     private void saveState(final int slot) {
-        if (web == null) return;
+        if (web == null || stateFile(slot) == null) return;
+        stateBusy(R.string.savestate_saving);
         final android.graphics.Bitmap shot = pauseShot;
-        web.evaluateJavascript("__mwSavestate.save(" + slot + ")", r -> {
-            String err = stateError(r);
-            DebugLog.log("STATE", "save " + slot + ": " + r);
-            if (err != null) {
-                toast(err);
-                return;
-            }
-            stateTimes[slot] = System.currentTimeMillis();
-            stateShots[slot] = shot == null ? null : android.graphics.Bitmap.createScaledBitmap(shot, Ui.dp(this, 192),
-                    Math.max(1, Ui.dp(this, 192) * shot.getHeight() / Math.max(1, shot.getWidth())), true);
-            toast(getString(R.string.savestate_saved, slot));
-            closePauseMenu();
-        });
+        if (shot != null) {
+            final File thumb = thumbOf(stateFile(slot));
+            new Thread(() -> {
+                int w = Ui.dp(this, 192), h = Math.max(1, w * shot.getHeight() / Math.max(1, shot.getWidth()));
+                File tmp = new File(thumb.getPath() + ".tmp");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                    android.graphics.Bitmap.createScaledBitmap(shot, w, h, true).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+                } catch (IOException e) {
+                    Log.w(TAG, "state: thumbnail failed", e);
+                }
+                // renamed only with the state (stateDone)
+            }).start();
+        }
+        web.evaluateJavascript("(function(){var r=__mwSavestate.save(" + slot + "),o=JSON.parse(r);"
+                + "if(!o.ok||o.file!==true){MiniWebPad.stateDone('save'," + slot + ",r);return;}"
+                + "__mwSavestate.exportTo(" + slot + ",function(s,first){MiniWebPad.stateChunk(" + slot + ",s,first);})"
+                + ".then(function(){MiniWebPad.stateDone('save'," + slot + ",r);},"
+                + "function(e){MiniWebPad.stateDone('save'," + slot + ",JSON.stringify({error:String(e&&e.message||e)}));});})()", null);
     }
 
     private void loadState(final int slot) {
         if (web == null) return;
-        web.evaluateJavascript("__mwSavestate.load(" + slot + ")", r -> {
-            String err = stateError(r);
-            DebugLog.log("STATE", "load " + slot + ": " + r);
-            if (err != null) {
-                toast(err);
-                return;
+        if (stateInPage[slot]) {
+            web.evaluateJavascript("__mwSavestate.load(" + slot + ")", r -> stateDone("load", slot, r));
+            return;
+        }
+        stateBusy(R.string.savestate_loading);
+        web.evaluateJavascript("__mwSavestate.loadFile(" + slot + ",'" + RUFFLE + "state" + slot + "')"
+                + ".then(function(r){MiniWebPad.stateDone('load'," + slot + ",r);},"
+                + "function(e){MiniWebPad.stateDone('load'," + slot + ",JSON.stringify({error:String(e&&e.message||e)}));})", null);
+    }
+
+    /** Result of a save or load (op), as the page's JSON. On the UI thread. */
+    private void stateDone(String op, int slot, String result) {
+        stateBusy(0);
+        DebugLog.log("STATE", op + " " + slot + ": " + result);
+        Log.i(TAG, "state " + op + " " + slot + ": " + (result == null ? "null" : result.length() > 300 ? result.substring(0, 300) : result));
+        boolean save = "save".equals(op);
+        File file = stateFile(slot);
+        File tmp = file == null ? null : new File(file.getPath() + ".tmp");
+        File thumbTmp = file == null ? null : new File(thumbOf(file).getPath() + ".tmp");
+        String err = stateError(result);
+        if (save) {
+            try {
+                if (stateOut != null) stateOut.close();
+            } catch (IOException e) {
+                if (err == null) err = getString(R.string.savestate_failed, e.getMessage());
             }
-            toast(getString(R.string.savestate_loaded, slot));
-            closePauseMenu();
-        });
+            stateOut = null;
+            if (err == null && (tmp == null || !tmp.exists() || !(file.delete() || !file.exists()) || !tmp.renameTo(file))) {
+                err = getString(R.string.savestate_failed, stateWriteError != null ? stateWriteError : "file " + tmp);
+            }
+            if (err == null && thumbTmp.exists()) {
+                thumbOf(file).delete();
+                thumbTmp.renameTo(thumbOf(file));
+            }
+            if (tmp != null) tmp.delete();
+            if (thumbTmp != null) thumbTmp.delete();
+        }
+        if (err != null) {
+            toast(err);
+            return;
+        }
+        stateInPage[slot] = true;
+        toast(getString(save ? R.string.savestate_saved : R.string.savestate_loaded, slot));
+        closePauseMenu();
     }
 
     /** null if the JS result says ok, else the message to show. */
     private String stateError(String result) {
         try {
             Object v = new org.json.JSONTokener(result).nextValue();
-            JSONObject o = new JSONObject(String.valueOf(v));
+            JSONObject o = v instanceof JSONObject ? (JSONObject) v : new JSONObject(String.valueOf(v));
             if (o.optBoolean("ok")) return null;
             String e = o.optString("error");
             if ("busy".equals(e)) return getString(R.string.savestate_busy);
+            if (e.startsWith("incompatible")) return getString(R.string.savestate_incompatible);
             return getString(R.string.savestate_failed, e);
         } catch (Exception ex) {
             return getString(R.string.savestate_failed, String.valueOf(result));
@@ -1433,6 +1510,12 @@ public class PlayerActivity extends Activity {
     private WebResourceResponse serveRuffle(String asset, Map<String, String> headers) {
         if (!asset.matches("[A-Za-z0-9._-]+")) return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
         try {
+            // state files of this game (savestate.js loads them)
+            if (asset.matches("state[1-9]")) {
+                File st = stateFile(asset.charAt(5) - '0');
+                if (st == null || !st.exists()) return response("text/plain", 404, "Not Found", headers, new ByteArrayInputStream(new byte[0]));
+                return response("application/octet-stream", 200, "OK", headers, new java.io.FileInputStream(st));
+            }
             // savestate.js is ours (assets/miniweb), served next to Ruffle
             String file = asset.equals("savestate.js") ? "miniweb/savestate.js" : "ruffle/" + asset;
             return response(mimeType(asset), 200, "OK", headers, getAssets().open(file));
@@ -1839,6 +1922,32 @@ public class PlayerActivity extends Activity {
     }
 
     private class Bridge {
+        /** savestate.js: a piece of the state file (Latin-1, one char per byte); first opens the .tmp file. */
+        @JavascriptInterface
+        public void stateChunk(int slot, String data, boolean first) {
+            try {
+                if (first) {
+                    stateWriteError = null;
+                    if (stateOut != null) stateOut.close();
+                    File f = stateFile(slot);
+                    stateTmp = new File(f.getPath() + ".tmp");
+                    stateOut = new java.io.BufferedOutputStream(new java.io.FileOutputStream(stateTmp), 1 << 20);
+                }
+                if (stateOut != null) stateOut.write(data.getBytes(StandardCharsets.ISO_8859_1));
+            } catch (Exception e) {
+                Log.w(TAG, "state: write failed", e);
+                if (stateWriteError == null) stateWriteError = e.toString();
+                try { if (stateOut != null) stateOut.close(); } catch (IOException ignored) { }
+                stateOut = null;
+            }
+        }
+
+        /** savestate.js: a save or load finished (result = its JSON). */
+        @JavascriptInterface
+        public void stateDone(String op, int slot, String result) {
+            ui.post(() -> PlayerActivity.this.stateDone(op, slot, result));
+        }
+
         /** Pack script: state of the game's on-screen gamepad for this screen (touchPad "states"); "" = all. */
         @JavascriptInterface
         public void padState(String name) {
