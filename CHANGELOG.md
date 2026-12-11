@@ -4,6 +4,13 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.17.4
+
+- Righteous Quest: as teclas das instruções do jogo agora mostram o botão em uso, desenhado na fonte e com as cores da própria arte. No controle aparece a letra do botão ou o símbolo do PlayStation, e no toque o ícone do botão do controle na tela. No teclado, fica a arte original.
+- Righteous Quest: a linha "LEVEL n" do título ganhou setas e aceita toque. Tocar na seta da esquerda escolhe o nível de baixo, e no resto da linha o de cima. O PLAY das instruções também respeita o nível escolhido.
+- Savestates: carregar um estado pelo menu de pausa espera o jogo voltar a rodar antes de devolver o estado do remaster.
+- Limitação conhecida: ao carregar um estado salvo com um popup aberto, o destaque do botão do popup pode não aparecer até a próxima tela (o botão funciona normalmente).
+
 ## 0.17.3
 
 - Para os criadores de remaster: as instruções do jogo podem mostrar o botão certo para cada jeito de jogar. No toque, aparece o mesmo ícone ou letra do botão do controle na tela. No controle físico, aparece o botão do controle, com os símbolos do PlayStation e as letras do Nintendo na posição certa. No teclado, fica a arte original. O desenho no jogo vem nas próximas versões dos remasters.

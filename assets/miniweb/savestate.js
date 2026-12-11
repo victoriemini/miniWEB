@@ -713,10 +713,24 @@
             return h && typeof h.save === "function" ? JSON.parse(JSON.stringify(h.save())) : null;
         } catch (e) { return null; }
     };
+    // A load from the app's pause menu happens while the movie is paused, and calls into it (a button's hover) do not
+    // take then: the event waits until the movie plays again.
+    const moviePaused = () => {
+        const p = document.querySelector("ruffle-player,ruffle-object,ruffle-embed");
+        let r = null;
+        try { r = p && (p.ruffle ? p.ruffle() : p); } catch (e) { r = p; }
+        return !!r && r.isPlaying === false;
+    };
     const loaded = (slot, source, patch) => {
-        try {
-            window.dispatchEvent(new CustomEvent("miniweb:stateloaded", { detail: { slot, source, patch: patch || null } }));
-        } catch (e) { /* a listener failed: the state is loaded anyway */ }
+        const fire = () => {
+            try {
+                window.dispatchEvent(new CustomEvent("miniweb:stateloaded", { detail: { slot, source, patch: patch || null } }));
+            } catch (e) { /* a listener failed: the state is loaded anyway */ }
+        };
+        if (!moviePaused()) { fire(); return; }
+        const t0 = realNow();
+        const wait = () => { if (moviePaused() && realNow() - t0 < 600000) setTimeout(wait, 100); else fire(); };
+        setTimeout(wait, 100);
     };
 
     S.supported = () => { const w = why(); return w ? w : "true"; };
@@ -1031,6 +1045,8 @@
             loaded(slot, "file", h.patch);
             // keep it as an in-page state too (instant reloads)
             const r = JSON.parse(S.save(slot));
+            const kept = states.get(slot);
+            if (kept) kept.patch = h.patch || null;   // the pack's script may not have taken it back yet (paused movie)
             return json({ ok: true, ms: Math.round(realNow() - t0), slot: r.ok ? slot : 0 });
         } catch (e) {
             return json({ error: String(e && e.stack || e) });
