@@ -704,6 +704,21 @@
 
     // ---------------------------------------------------------------- in-page states
 
+    // Pack scripts (patch.js) keep their own JS state (current screen, selection...), which the wasm state does not
+    // hold: window.__mwStateHooks.save() returns it as plain JSON, saved with the state; after every load the window
+    // gets "miniweb:stateloaded" with detail {slot, source: "session" | "file", patch: that JSON or null}.
+    const patchState = () => {
+        try {
+            const h = window.__mwStateHooks;
+            return h && typeof h.save === "function" ? JSON.parse(JSON.stringify(h.save())) : null;
+        } catch (e) { return null; }
+    };
+    const loaded = (slot, source, patch) => {
+        try {
+            window.dispatchEvent(new CustomEvent("miniweb:stateloaded", { detail: { slot, source, patch: patch || null } }));
+        } catch (e) { /* a listener failed: the state is loaded anyway */ }
+    };
+
     S.supported = () => { const w = why(); return w ? w : "true"; };
 
     S.save = (slot) => {
@@ -721,7 +736,7 @@
             epoch++;
             const old = states.get(slot);
             const st = { pages, length: ex.memory.buffer.byteLength, refs, book, gl: new Set(live), epoch,
-                vtime: performance.now(), time: dnow.call(Date), file: null };
+                vtime: performance.now(), time: dnow.call(Date), file: null, patch: patchState() };
             // what a file needs that only this moment has: GL contents, closure pointers, audio
             try { st.file = describe(st); } catch (e) { st.file = { error: String(e && e.message || e) }; }
             states.set(slot, st);
@@ -766,6 +781,7 @@
             epoch++;
             lastPages = st.pages;
             resync();
+            loaded(slot, "session", st.patch);
             return json({ ok: true, ms: Math.round(realNow() - t0) });
         } catch (e) {
             return json({ error: String(e && e.message || e) });
@@ -880,7 +896,7 @@
         st.pages.forEach((p, i) => { if (p) pageList.push(i); });
         const header = enc.encode(json({ format: FORMAT, engine: wasmId, time: st.time, vtime: st.vtime,
             length: st.length, table: st.refs.length, slots: fd.slots, gl: fd.gl, glCtx: fd.glCtx, audio: fd.audio,
-            wbg: fd.wbg, ctxTime: fd.ctxTime, blobs: blobIndex, pages: pageList }));
+            wbg: fd.wbg, ctxTime: fd.ctxTime, patch: st.patch || null, blobs: blobIndex, pages: pageList }));
         const cs = new CompressionStream("deflate-raw");
         const w = cs.writable.getWriter();
         const out = new Response(cs.readable).arrayBuffer();
@@ -1012,6 +1028,7 @@
                 const fn = fnSlot >= 0 ? refs[fnSlot] : null;
                 if (typeof fn === "function") setTimeout(() => { try { fn(); } catch (e) { /* ignore */ } }, 0);
             }
+            loaded(slot, "file", h.patch);
             // keep it as an in-page state too (instant reloads)
             const r = JSON.parse(S.save(slot));
             return json({ ok: true, ms: Math.round(realNow() - t0), slot: r.ok ? slot : 0 });

@@ -14,8 +14,11 @@
  *   title shows "LEVEL n" above PLAY (the highest reached; up/down picks another) and PLAY starts there (the game's own screen change, mwGoto).
  * - input mode (MiniWebPad.inputMode(), updated by window.__miniwebInput): "gamepad" and "touch" (on-screen gamepad)
  *   get the navigation; "keyboard" (keyboard and mouse) gets the original game: no navigation, every touch passes.
- * - touch: with the gamepad (built-in, external or on-screen) a finger on the game does nothing, except on the HUD's
- *   "?" (pause with instructions) and sound flags.
+ * - touch: a finger always reaches the game (its own buttons take taps). Touch in landscape (MiniWebPad.touchUi(),
+ *   4th argument of window.__miniwebInput) has no on-screen gamepad on menus and no highlight; the highlight comes
+ *   back on the first gamepad action and goes again on the next touch. Portrait touch keeps the pad and highlight.
+ * - savestates (app 0.17.2+): window.__mwStateHooks.save() keeps this script's state with the game's; on
+ *   "miniweb:stateloaded" it comes back (scene, selection, HUD offset) and the app is told the scene again.
  * Options (window.__mwPatchOpts): {responsive, navigation, instructions, cheats} from the game settings.
  * Cheats: window.__mwCheat(name, arg) -> mwInvul (toggle), mwJake (the game's own "JAKE" code), mwLife, mwWin (the game's own win: scorecard), mwLose.
  */
@@ -26,15 +29,19 @@
     var bridge = window.MiniWebPad || null;
     var input = 'gamepad';
     if (bridge && bridge.inputMode) { try { input = String(bridge.inputMode() || 'gamepad'); } catch (e) { } }
+    var touchUi = false, padUsed = false;   // touch in landscape; a gamepad action since the last touch
+    if (bridge && bridge.touchUi) { try { touchUi = !!bridge.touchUi(); } catch (e) { } }
     function nav() { return opts.navigation !== false && input !== 'keyboard'; }
+    function hl() { return nav() && (!touchUi || padUsed); }   // the selected button shows the game's hover
+    function relight(was) { if (hl() === was) return; if (hl()) light(); else unlight(); }
     var prevInput = window.__miniwebInput;
-    window.__miniwebInput = function (mode) {
+    window.__miniwebInput = function (mode, name, family, tui) {
         if (prevInput) { try { prevInput.apply(this, arguments); } catch (x) { } }
-        var was = nav();
+        var was = nav(), wasHl = hl();
         input = String(mode || 'gamepad');
-        if (nav() === was) return;
-        if (nav()) { light(); levelText(); } else { unlight(); levelText(); }
-        tellScene();
+        if (tui !== undefined) touchUi = !!tui;
+        relight(wasHl);
+        if (nav() !== was) { levelText(); tellScene(); }
     };
 
     function player() { return document.querySelector('ruffle-player,ruffle-object,ruffle-embed'); }
@@ -149,6 +156,9 @@
         if (prevEvent) { try { prevEvent.apply(this, arguments); } catch (x) { } }
         switch (e) {
             case 'screen':
+                // PLAY tapped on the title (the game's own click goes to level 1): start at the chosen level instead
+                if (a === 'GuiCutScene01' && P.scene === 'title' && P.start > 1 && !P.going) { var to = P.start; setTimeout(function () { startAt(to); }, 0); }
+                P.going = false;
                 hush();
                 P.ready = false;   // its first button lights on 'ready'
                 if (a === 'GuiGame') hudAt = [0, 0];   // a new HUD
@@ -181,7 +191,7 @@
     var lightTry = 0;
     function light() {
         var sc = SCREENS[P.scene], name = P.scene, n = ++lightTry;
-        if (!nav() || !sc || !sc.buttons.length) return;
+        if (!hl() || !sc || !sc.buttons.length) return;
         if (!P.ready && !POPUP[P.scene]) return;   // a screen: wait for its first tick ('ready')
         (function retry(k) {
             if (n !== lightTry || P.scene !== name) return;
@@ -228,34 +238,17 @@
     }
     function startAt(n) {
         unlight();
+        P.going = true;
         if (n >= 4) call('mwGoto', 'GuiGame', 4);   // the boss comes right after level 3, without a story page
         else call('mwGoto', 'GuiCutScene0' + n, n);
     }
 
-    // ------------------------------------------------------------------ touch: only the HUD flags take a finger
-    // btnHelp (573.1, 378.8) and btnSound (573.2, 343.8) in the HUD, moved with it (hudAt)
-    function onFlag(x, y) {
-        if (!(P.scene in {game: 1, pausehelp: 1})) return false;
-        var a = toPage(548 + hudAt[0], 322 + hudAt[1]), b = toPage(600 + hudAt[0], 400 + hudAt[1]);
-        return x >= a[0] && x <= b[0] + 20 && y >= a[1] && y <= b[1] + 20;
-    }
-    function touchOk(e) { return !nav() || onFlag(e.clientX, e.clientY); }
-    var blocked = {};
-    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerenter', 'pointerleave', 'pointerover', 'pointerout'].forEach(function (t) {
-        window.addEventListener(t, function (e) {
-            if (e.pointerType !== 'touch' || !e.isTrusted) return;
-            if (t === 'pointerdown') blocked[e.pointerId] = !touchOk(e);
-            if (blocked[e.pointerId]) { e.stopImmediatePropagation(); e.preventDefault(); }
-            if (t === 'pointerup' || t === 'pointercancel') setTimeout(function () { delete blocked[e.pointerId]; }, 0);
-        }, {capture: true, passive: false});
-    });
-    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) {
-        window.addEventListener(t, function (e) {
-            var c = e.changedTouches && e.changedTouches[0];
-            if (!c || !nav()) return;
-            if (!touchOk({clientX: c.clientX, clientY: c.clientY})) { e.stopImmediatePropagation(); e.preventDefault(); }
-        }, {capture: true, passive: false});
-    });
+    // ------------------------------------------------------------------ touch: every finger reaches the game
+    // a touch in landscape hides the highlight until the next gamepad action
+    window.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'touch' || !e.isTrusted || !padUsed) return;
+        var was = hl(); padUsed = false; relight(was);
+    }, {capture: true, passive: true});
     (function () {   // the page never scrolls (mouse moves fade in its overlay scroll bar)
         var st = document.createElement('style');
         st.textContent = 'html,body{overflow:hidden!important}::-webkit-scrollbar{display:none!important}';
@@ -266,6 +259,10 @@
     // up/down/left/right, ok (A), back (B), start, select. Returns true when the action was used.
     window.__mwNav = function (action) {
         if (!nav()) return false;
+        if (touchUi && !padUsed && P.scene !== 'game') {   // first gamepad action after a touch: just show the highlight
+            padUsed = true; light(); return true;
+        }
+        padUsed = true;
         if (P.scene === 'game') {
             if (action === 'start') return call('mwBtn', 'btnHelp', 3) === true;   // the HUD's "?": pause with the instructions
             if (action === 'select') return call('mwBtn', 'btnSound', 3) === true;
@@ -297,6 +294,25 @@
         return false;
     };
     window.__mwNavScene = function () { return P.scene; };
+
+    // ------------------------------------------------------------------ savestates
+    window.__mwStateHooks = {save: function () {
+        return {scene: P.scene, sel: P.sel, ready: P.ready, level: P.level, start: P.start, lit: P.lit, hudAt: hudAt};
+    }};
+    window.addEventListener('miniweb:stateloaded', function (e) {
+        var st = e.detail && e.detail.patch;
+        lightTry++;   // a pending light() of the old timeline stops
+        if (st) {
+            P.scene = st.scene; P.sel = st.sel; P.ready = st.ready; P.level = st.level; P.start = Math.min(st.start, saved());
+            P.lit = st.lit; hudAt = st.hudAt || [0, 0];   // the game's hover and HUD offset are back as they were
+        } else {
+            P.lit = null;   // a state from before this script kept its own: the game's hover state is unknown
+        }
+        tellScene();
+        if (hl()) light(); else unlight();
+        layout(); hud(); levelText();
+        if (P.invul) call('mwInvul', true);   // the cheat follows the pause menu, not the state
+    });
 
     // ------------------------------------------------------------------ cheats
     var invulTimer = null;

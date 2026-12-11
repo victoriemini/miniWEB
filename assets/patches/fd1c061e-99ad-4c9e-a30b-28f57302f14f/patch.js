@@ -17,10 +17,11 @@
  * - input mode (the app's MiniWebPad.inputMode(), updated by window.__miniwebInput): "gamepad" and "touch" (on-screen
  *   gamepad) get the navigation above; "keyboard" (keyboard and mouse) gets the original game: no cursor of the app,
  *   no navigation, the real mouse clicks and hovers by itself.
- * - touch: with the gamepad (built-in, external or on-screen) a finger on the game does nothing, except on the HUD's
- *   two flags (sound and "?"), so the on-screen gamepad needs no Start/Select. The app's own taps (A on a button,
- *   a click under its cursor) are touches too: they pass because they land where this script asked or where the
- *   app's cursor is. Keyboard and mouse: every touch passes.
+ * - touch: a finger always reaches the game (its own buttons take taps). Touch in landscape (MiniWebPad.touchUi(),
+ *   4th argument of window.__miniwebInput) has no on-screen gamepad on menus and no highlight (no hover, no cursor);
+ *   the highlight comes back on the first gamepad action and goes again on the next touch.
+ * - savestates (app 0.17.2+): window.__mwStateHooks.save() keeps this script's state with the game's; on
+ *   "miniweb:stateloaded" it comes back and the app is told the scene again.
  * Options (window.__mwPatchOpts): {responsive: bool, navigation: bool, ...} from the game settings.
  * Cheats: window.__mwCheat(callback, arg) calls the game's ExternalInterface callbacks (mwInvul, mwCoins, mwWin, mwLose).
  */
@@ -32,18 +33,26 @@
     // input mode: the navigation is for the gamepad (built-in, external or on-screen), not for keyboard and mouse
     var input = 'gamepad';
     if (bridge && bridge.inputMode) { try { input = String(bridge.inputMode() || 'gamepad'); } catch (e) { } }
+    var touchUi = false, padUsed = false;   // touch in landscape; a gamepad action since the last touch
+    if (bridge && bridge.touchUi) { try { touchUi = !!bridge.touchUi(); } catch (e) { } }
     function nav() { return opts.navigation && input !== 'keyboard'; }
+    function hl() { return nav() && (!touchUi || padUsed); }   // the selected button is lit (game hover or app cursor)
+    function unhighlight() {
+        gameHover(null);
+        if (bridge && bridge.cursorAt) { try { bridge.cursorAt(-1, -1); bridge.cursorHand(false); } catch (e) { } }
+    }
+    function relight(was) {
+        if (hl() === was) return;
+        if (hl()) { place(); ensureHover(P.scene, 0); }   // back to the gamepad: the cursor comes to the button
+        else unhighlight();   // the real mouse or the finger takes over
+    }
     var prevInput = window.__miniwebInput;
-    window.__miniwebInput = function (mode) {
+    window.__miniwebInput = function (mode, name, family, tui) {
         if (prevInput) { try { prevInput.apply(this, arguments); } catch (x) { } }
-        var was = nav();
+        var was = hl();
         input = String(mode || 'gamepad');
-        if (nav() === was) return;
-        if (nav()) { place(); ensureHover(P.scene, 0); }   // back to the gamepad: the cursor comes to the button
-        else {
-            gameHover(null);   // the real mouse takes over
-            if (bridge && bridge.cursorAt) { try { bridge.cursorAt(-1, -1); bridge.cursorHand(false); } catch (e) { } }
-        }
+        if (tui !== undefined) touchUi = !!tui;
+        relight(was);
     };
 
     function player() { return document.querySelector('ruffle-player,ruffle-object,ruffle-embed'); }
@@ -155,7 +164,7 @@
     function ensureHover(name, n) {
         setTimeout(function () {
             var c = canvas();
-            if (usesGameHover || P.scene !== name || !P.ready || !nav() || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
+            if (usesGameHover || P.scene !== name || !P.ready || !hl() || !c || !c.style || c.style.cursor === 'pointer' || n >= 8) return;
             mouseOut = true;
             place();
             ensureHover(name, n + 1);
@@ -210,6 +219,7 @@
     }
     function place() {
         var sc = SCREENS[P.scene];
+        if (nav() && !hl()) { lit = null; unhighlight(); return; }   // touch in landscape: no highlight
         if (!nav() || !sc || !P.ready) {
             lit = null;   // the screen changed: its buttons are gone
             if (bridge && bridge.cursorAt && sc && !P.ready && nav()) { try { bridge.cursorAt(-1, -1); } catch (e) { } }   // hidden
@@ -262,48 +272,15 @@
     }
     window.__mwPointer = hoverAt;
 
-    // ------------------------------------------------------------------ touch: only the HUD flags take a finger
-    var lastPtr = null, tapAsked = null, blocked = {};
-    // the HUD's sound and "?" flags (GUI_structure.xml: btnSound 512.35, btnHelp 556.35, about 40 x 42), in the frame;
-    // the HUD sits at the top of the stage (hook: hud.y = (400 - H) / 2). The touch area is a bit bigger than the art
-    // and reaches the stage's top and right edges.
-    var FLAGS = [[504, 0, 556, 50], [552, 0, 600, 50]];
-    function onFlag(x, y) {
-        if (!(P.scene in {game: 1, menu: 1, help: 1, quit: 1})) return false;
-        var top = (400 - P.H) / 2, right = 600 + (P.W - 600) / 2;
-        for (var i = 0; i < FLAGS.length; i++) {
-            var f = FLAGS[i], a = toPage(f[0], top + f[1]), b = toPage(i === FLAGS.length - 1 ? right : f[2], top + f[3]);
-            if (x >= a[0] && x <= b[0] && y >= toPage(0, top)[1] - 40 && y <= b[1]) return true;
-        }
-        return false;
-    }
-    function near(p, x, y) { return p && Math.abs(p[0] - x) < 6 && Math.abs(p[1] - y) < 6; }
-    function touchOk(e) {
-        if (!nav()) return true;   // keyboard and mouse (or navigation off): the game as it was
-        var x = e.clientX, y = e.clientY;
-        if (tapAsked && Date.now() - tapAsked[2] < 1500 && near(tapAsked, x, y)) return true;   // A on a button
-        if (near(lastPtr, x, y)) return true;   // a click under the app's cursor
-        return onFlag(x, y);
-    }
-    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerenter', 'pointerleave', 'pointerover', 'pointerout'].forEach(function (t) {
-        window.addEventListener(t, function (e) {
-            if (e.pointerType !== 'touch' || !e.isTrusted) return;
-            if (t === 'pointerdown') blocked[e.pointerId] = !touchOk(e);
-            if (blocked[e.pointerId]) { e.stopImmediatePropagation(); e.preventDefault(); }
-            if (t === 'pointerup' || t === 'pointercancel') {
-                // the app hides its cursor when a finger lands: a touch that did nothing puts it back on the button
-                if (blocked[e.pointerId]) setTimeout(function () { place(); ensureHover(P.scene, 0); }, 60);
-                setTimeout(function () { delete blocked[e.pointerId]; }, 0);
-            }
-        }, {capture: true, passive: false});
-    });
-    ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(function (t) {
-        window.addEventListener(t, function (e) {
-            var c = e.changedTouches && e.changedTouches[0];
-            if (!c || !nav()) return;
-            if (!touchOk({clientX: c.clientX, clientY: c.clientY})) { e.stopImmediatePropagation(); e.preventDefault(); }
-        }, {capture: true, passive: false});
-    });
+    // ------------------------------------------------------------------ touch: every finger reaches the game
+    var lastPtr = null, tapAsked = null;
+    // a touch in landscape hides the highlight until the next gamepad action (the app's own taps are not trusted
+    // as a finger: they come with A, which keeps the highlight)
+    window.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'touch' || !e.isTrusted || !padUsed) return;
+        if (tapAsked && Math.abs(Date.now() - tapAsked[2]) < 1500 && Math.abs(tapAsked[0] - e.clientX) < 6 && Math.abs(tapAsked[1] - e.clientY) < 6) return;
+        var was = hl(); padUsed = false; relight(was);
+    }, {capture: true, passive: true});
     // mouse moves fade in the page's overlay scroll bar: the page never scrolls
     (function () {
         var st = document.createElement('style');
@@ -345,6 +322,10 @@
     window.__mwNav = function (action) {
         if (input === 'keyboard') return false;   // keyboard and mouse: the game as it was
         var sc = SCREENS[P.scene];
+        if (touchUi && !padUsed && sc) {   // first gamepad action after a touch: just show the highlight
+            padUsed = true; place(); ensureHover(P.scene, 0); return true;
+        }
+        padUsed = true;
         if (P.scene === 'game') {
             if (action === 'start') return callback('mwHelp', null);
             if (action === 'select') return callback('mwSound', null);
@@ -385,6 +366,24 @@
         return false;
     };
     window.__mwNavScene = function () { return P.scene; };
+
+    // savestates: this script's state goes with the game's
+    window.__mwStateHooks = {save: function () {
+        return {scene: P.scene, sel: P.sel, sel0: P.sel0, opened: P.opened, loaded: P.loaded, ready: P.ready, pause: P.pause,
+            helpFromMenu: P.helpFromMenu, lastLevel: lastLevel, lit: lit};
+    }};
+    window.addEventListener('miniweb:stateloaded', function (e) {
+        var st = e.detail && e.detail.patch;
+        if (st) {
+            ['scene', 'sel', 'sel0', 'opened', 'loaded', 'ready', 'pause', 'helpFromMenu'].forEach(function (k) { P[k] = st[k]; });
+            lastLevel = st.lastLevel || 0; lit = st.lit || null;   // the game's rollOver is back as it was
+        } else lit = null;
+        if (bridge && bridge.scene) { try { bridge.scene(P.scene, !!SCREENS[P.scene]); } catch (x) { } }
+        padFor(P.scene);
+        mouseOut = true;
+        if (hl()) { place(); ensureHover(P.scene, 0); } else unhighlight();
+        fit();
+    });
     window.__mwCheat = function (name, arg) {
         if (name === 'mwInvul') P.invul = !!arg;
         return callback(name, arg);

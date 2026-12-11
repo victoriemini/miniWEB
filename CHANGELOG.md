@@ -4,6 +4,15 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.17.2
+
+- Novo jeito de jogar por toque nos remasters: com a tela deitada, os menus do jogo ficam sem o controle na tela, e é só tocar nos botões do próprio jogo, sem destaque. Na fase, o controle na tela aparece como antes.
+- Com a tela em pé (estilo Game Boy), continua o controle na tela, com o destaque no botão escolhido, e tocar direto no jogo também funciona.
+- No controle físico, o destaque volta no primeiro botão apertado e some de novo no próximo toque. A troca acontece na hora, ao girar a tela ou conectar um controle.
+- Righteous Quest: tocar em PLAY começa no nível escolhido.
+- Os savestates guardam também o estado do remaster (tela atual e botão escolhido): carregar um estado salvo no meio de um menu ou de uma fase volta certinho, com o controle na tela no estado certo.
+- Para os criadores de remaster: textos com `{Key:Space}`, `{Key:KeyZ}` etc. mostram o botão do controle que manda aquela tecla, e o `patch.js` pode perguntar o botão de uma tecla e saber quando o mapeamento muda (`docs/formats.md`).
+
 ## 0.17.1
 
 - Remaster de **Adventure Time: Righteous Quest** (aba Flashpoint): tela que se ajusta a qualquer formato, câmera da fase do tamanho da tela, HUD nos cantos e menus com fundo desfocado.

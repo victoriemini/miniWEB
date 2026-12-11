@@ -135,6 +135,8 @@ public class PlayerActivity extends Activity {
     private volatile GamePatch pack;
     private volatile String patchBase;            // zip folder of the movie: pack file paths are relative to it
     private volatile String spaceLabel;           // gamepad button that sends Space (on-screen instructions)
+    // key name (as in profiles: "Space", "Z", "ArrowUp") -> gamepad button that sends it ("A"), first in BUTTONS order
+    private volatile Map<String, String> keyToButton = new HashMap<>();
     private volatile String patchScene = "";
     private volatile boolean patchMenu;
     private boolean stickKeys, l2Cursor, cheatInvul;
@@ -515,7 +517,9 @@ public class PlayerActivity extends Activity {
                 else if (!now.mode.equals(before.mode)) announceInput();
             }
             notifyInputMode();
+            if (!now.mode.equals(before.mode) || !now.family.equals(before.family)) notifyKeymap();
         }
+        lastTouchUi = touchUi();
         updatePad();
     }
 
@@ -534,14 +538,59 @@ public class PlayerActivity extends Activity {
     private void notifyInputMode() {
         if (web == null || !gameRunning) return;
         web.evaluateJavascript("window.__miniwebInput&&window.__miniwebInput(" + JSONObject.quote(input.mode) + ","
-                + JSONObject.quote(input.gamepad) + "," + JSONObject.quote(input.family) + ")", null);
+                + JSONObject.quote(input.gamepad) + "," + JSONObject.quote(input.family) + "," + touchUi() + ")", null);
     }
+
+    /**
+     * Touch in landscape: the finger taps the game's own buttons, so menus get no on-screen gamepad and the pack
+     * script shows no highlight (MiniWebPad.touchUi(), 4th argument of window.__miniwebInput). Portrait keeps the
+     * on-screen gamepad (Game Boy style) and the highlight; gamepad and keyboard always have the highlight.
+     */
+    private boolean touchUi() {
+        return InputDevices.TOUCH.equals(input.mode)
+                && getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    /** The key mapping or the gamepad family changed: pack scripts update their key labels (MiniWebPad.keyLabel). */
+    private void notifyKeymap() {
+        if (web == null || !gameRunning) return;
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('miniweb:keymap',{detail:{family:"
+                + JSONObject.quote(input.family) + ",mode:" + JSONObject.quote(input.mode) + "}}))", null);
+    }
+
+    /** Gamepad button label for a key (DOM code "KeyZ", "Space", or a profile key name "Z"), or null. */
+    String keyButtonLabel(String code) {
+        String b = keyToButton.get(KeyEvent.keyCodeToString(keyCodeForDom(code)));
+        return b == null ? null : Controls.buttonLabel(this, b);
+    }
+
+    /** DOM KeyboardEvent.code ("KeyZ", "Digit1", "ShiftLeft", "Space") or a profile key name to an Android key code. */
+    static int keyCodeForDom(String code) {
+        String n = code == null ? "" : code.trim();
+        if (n.matches("Key[A-Z]")) n = n.substring(3);
+        else if (n.matches("Digit[0-9]")) n = n.substring(5);
+        else if (n.matches("(Shift|Control|Alt)(Left|Right)")) n = n.replaceAll("(Left|Right)$", "");
+        return keyCodeFor(n);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        boolean ui = touchUi();
+        if (ui != lastTouchUi) {   // the pad and the pack's highlight follow the orientation at once
+            lastTouchUi = ui;
+            updatePad();
+            notifyInputMode();
+        }
+    }
+    private boolean lastTouchUi;
 
     /** The on-screen gamepad shows while a game runs (not over the pause menu or a notice). */
     private void updatePad() {
         if (pad == null) return;
         boolean wanted = Prefs.padShow(this) && (!Prefs.padHide(this) || input.mode.equals(InputDevices.TOUCH));
         boolean show = wanted && gameRunning && !paused && notice.getVisibility() != View.VISIBLE;
+        if (pack != null && patchMenu && touchUi()) show = false;   // touch + landscape: the finger taps the menu itself
         if (!show) pad.releaseAll();
         pad.setVisibility(show ? View.VISIBLE : View.GONE);
     }
@@ -1171,6 +1220,15 @@ public class PlayerActivity extends Activity {
             if (k != null && k == KeyEvent.KEYCODE_SPACE) { space = Controls.buttonLabel(this, b); break; }
         }
         spaceLabel = space;
+        Map<String, String> kb = new HashMap<>();
+        for (String b : Controls.BUTTONS) {
+            Integer k = map.get(buttonCode(b));
+            if (k == null) continue;
+            String name = KeyEvent.keyCodeToString(k);
+            if (!kb.containsKey(name)) kb.put(name, b);
+        }
+        keyToButton = kb;
+        ui.post(this::notifyKeymap);
         Log.d(TAG, "config: gamepad=" + gp + " orientation=" + orient + " profile=" + profile + " keys=" + map.size()
                 + " flash=" + flash + " cursor=" + cursorEnabled);
 
@@ -1466,7 +1524,7 @@ public class PlayerActivity extends Activity {
             String base = patchBase;
             if (pk != null && base != null && e.getName().startsWith(base)) {
                 final ZipEntry fe = e;
-                byte[] b = pk.serve(e.getName().substring(base.length()), () -> readAll(z.getInputStream(fe)), spaceLabel);
+                byte[] b = pk.serve(e.getName().substring(base.length()), () -> readAll(z.getInputStream(fe)), spaceLabel, this::keyButtonLabel);
                 if (b != null) {
                     String t = path.toLowerCase(Locale.ROOT).endsWith(".swf") ? "application/x-shockwave-flash" : mimeType(e.getName());
                     return response(t, 200, "OK", headers, new ByteArrayInputStream(b));
@@ -1985,7 +2043,33 @@ public class PlayerActivity extends Activity {
                 cursorFree = false;
                 if (menu && !was) releaseKeys();
                 if (!menu && cursor != null && !cursorPressed) cursor.setVisibility(View.GONE);
+                if (menu != was) updatePad();
             });
+        }
+
+        /** Pack script: touch in landscape (no on-screen gamepad on menus, no highlight). Changes arrive as the 4th
+         *  argument of window.__miniwebInput(mode, name, family, touchUi). */
+        @JavascriptInterface
+        public boolean touchUi() {
+            return PlayerActivity.this.touchUi();
+        }
+
+        /**
+         * Pack script: the gamepad button that sends a key in the current mapping, for on-screen instructions.
+         * code: DOM KeyboardEvent.code ("Space", "KeyZ", "ArrowUp"). Returns JSON {code, button ("A", "" if no
+         * button sends it), label (translated, e.g. "Start"), family ("xbox", "playstation", "nintendo" or ""),
+         * mode}. Changes (profile, gamepad family, input mode) fire window event "miniweb:keymap".
+         */
+        @JavascriptInterface
+        public String keyLabel(String code) {
+            String b = keyToButton.get(KeyEvent.keyCodeToString(keyCodeForDom(code)));
+            try {
+                return new JSONObject().put("code", code).put("button", b == null ? "" : b)
+                        .put("label", b == null ? "" : Controls.buttonLabel(PlayerActivity.this, b))
+                        .put("family", input.family).put("mode", input.mode).toString();
+            } catch (Exception e) {
+                return "{}";
+            }
         }
 
         /** Pack script: taps a point of the page (CSS pixels) with a real touch, which Ruffle always accepts. */

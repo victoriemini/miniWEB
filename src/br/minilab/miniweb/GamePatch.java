@@ -26,7 +26,7 @@ import java.util.zip.Inflater;
  * Patch pack of one Flashpoint game (assets/patches/&lt;id&gt;/patch.json): changes applied while the game is served,
  * never to the game file. Each pack can be switched off (whole or by option) in the game settings.
  *
- * patch.json: options [{id, label{pt,en}, default}], files [{path, swfpatch | replace{from: to}, option?, needs?,
+ * patch.json: options [{id, label{pt,en}, default}], files [{path, swfpatch | replace{from: to} (to may hold {Key:<DOM code>}, e.g. {Key:Space}: the button that sends it), option?, needs?,
  * inputs?}] (inputs: input modes, as InputDevices, the file applies in; the mode when the game opens counts),
  * gameTouch {gamepad|touch|keyboard: bool} (whether a finger on the game reaches it in that mode; default true),
  * touchPad (the game's on-screen gamepad, see VirtualPad),
@@ -141,8 +141,9 @@ final class GamePatch {
     /**
      * Patched content of a game file (path relative to the movie folder), or null to serve the original.
      * spaceLabel: name of the gamepad button that sends Space (null if none), for the on-screen instructions.
+     * keyLabel: gamepad button label for a key ("{Key:KeyZ}" in a "replace" text; "{Space}" = "{Key:Space}"), or null.
      */
-    synchronized byte[] serve(String rel, Source original, String spaceLabel) {
+    synchronized byte[] serve(String rel, Source original, String spaceLabel, java.util.function.Function<String, String> keyLabel) {
         JSONArray files = json.optJSONArray("files");
         if (files == null || rel == null) return null;
         String key = rel + "|" + spaceLabel;
@@ -172,7 +173,7 @@ final class GamePatch {
                     Iterator<String> it = rep.keys();
                     while (it.hasNext()) {
                         String from = it.next();
-                        String to = rep.getString(from).replace("{Space}", spaceLabel == null ? "" : spaceLabel);
+                        String to = keyPlaceholders(rep.getString(from).replace("{Space}", "{Key:Space}"), keyLabel);
                         s = s.replace(from, to);
                     }
                     out = s.getBytes(StandardCharsets.UTF_8);
@@ -184,6 +185,20 @@ final class GamePatch {
         }
         cache.put(key, out);
         return out;
+    }
+
+    private static final java.util.regex.Pattern KEY_PLACEHOLDER = java.util.regex.Pattern.compile("\\{Key:([A-Za-z0-9]+)\\}");
+
+    /** "{Key:Space}", "{Key:KeyZ}"... -> the gamepad button that sends that key ("" when none does). */
+    static String keyPlaceholders(String s, java.util.function.Function<String, String> keyLabel) {
+        java.util.regex.Matcher m = KEY_PLACEHOLDER.matcher(s);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String l = keyLabel == null ? null : keyLabel.apply(m.group(1));
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(l == null ? "" : l));
+        }
+        m.appendTail(out);
+        return out.toString();
     }
 
     // ---------------------------------------------------------------- .swfpatch (tools/flash/swfdiff.py)

@@ -84,3 +84,29 @@ same table slots as in the saved page; WebGL objects and audio buffers are recre
 memory and table are put back; the clocks are set back to the state's moment; focus and pointer state are sent again.
 The implementation is `assets/miniweb/savestate.js`; it runs in any browser engine, so the same file loads on every
 platform with the same Ruffle build.
+
+The header also keeps `patch`: the JSON a remaster pack's script returned from `window.__mwStateHooks.save()` when
+the state was saved (or `null`). After every load the page gets the window event `miniweb:stateloaded` with
+`detail = {slot, source: "session" | "file", patch}`, so the pack puts its own state back (current screen, selection)
+and tells the app the screen again. The clocks the page sees (`performance.now`, `Date.now`, the rAF timestamp,
+`AudioContext.currentTime`) jump to the state's moment, possibly backwards: pack timers must accept that.
+
+## Remaster packs: what the app gives `patch.js`
+
+`MiniWebPad` (Android bridge; other platforms give the same names):
+
+- `inputMode()`: `"gamepad"`, `"keyboard"` or `"touch"`; `inputName()`, `inputFamily()` (`"xbox"`, `"playstation"`,
+  `"nintendo"` or `""`). Changes call `window.__miniwebInput(mode, name, family, touchUi)`.
+- `touchUi()`: touch in landscape. The finger taps the game's own buttons: menus (`scene(name, true)`) get no on-screen
+  gamepad and the pack shows no highlight until the first gamepad action (and hides it again on the next touch).
+  Touch in portrait keeps the on-screen gamepad and the highlight. It changes with the orientation (4th argument of
+  `__miniwebInput`).
+- `scene(name, menu)`, `padState(name)`, `tap(x, y)`, `cursorAt(x, y)`: screen changes, on-screen gamepad state,
+  real taps and the stick cursor.
+- `keyLabel(code)`: the gamepad button that sends a key in the current mapping. `code` is a DOM `KeyboardEvent.code`
+  (`"Space"`, `"KeyZ"`, `"ArrowUp"`). Returns JSON `{code, button, label, family, mode}` (`button` is `""` when no button
+  sends it). The window event `miniweb:keymap` (`detail = {family, mode}`) fires when the mapping, the gamepad family
+  or the input mode changes.
+
+In `patch.json`, a `replace` text may hold `{Key:<code>}` (for example `{Key:Space}`, `{Key:KeyZ}`): the label of the
+button that sends that key, or nothing. `{Space}` is the same as `{Key:Space}`.
