@@ -99,7 +99,9 @@ and tells the app the screen again. The clocks the page sees (`performance.now`,
   `"nintendo"` or `""`). Changes call `window.__miniwebInput(mode, name, family, touchUi)`.
 - `touchUi()`: touch in landscape. The finger taps the game's own buttons: menus (`scene(name, true)`) get no on-screen
   gamepad and the pack shows no highlight until the first gamepad action (and hides it again on the next touch).
-  Touch in portrait keeps the on-screen gamepad and the highlight. It changes with the orientation (4th argument of
+  Touch in portrait keeps the on-screen gamepad and the highlight. With a gamepad or keyboard the on-screen gamepad
+  follows the player's option: hidden when the app decides (the default), shown when "On-screen gamepad" is on, even
+  over menus. It changes with the orientation (4th argument of
   `__miniwebInput`).
 - `scene(name, menu)`, `padState(name)`, `tap(x, y)`, `cursorAt(x, y)`: screen changes, on-screen gamepad state,
   real taps and the stick cursor.
