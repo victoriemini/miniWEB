@@ -55,7 +55,7 @@ Leia antes de começar:
 - **Política de toque e pad** (0.17.2; a API está em `docs/formats.md`, seção "Remaster packs", que é a fonte da verdade):
   - Paisagem sem controle (`touchUi()`): o dedo toca os botões do próprio jogo. Nas telas `scene(name, true)` o app esconde o pad sozinho; sem destaque (`hl() = nav() && (!touchUi || padUsed)`).
   - Retrato sem controle: o pad aparece embaixo, com os estados, e o D-pad navega com destaque. O toque no jogo continua valendo.
-  - Controle ou teclado: sem pad na tela, com navegação e destaque. O toque continua valendo.
+  - Controle ou teclado: sem pad na tela, com navegação e destaque. O toque continua valendo. Exceção (decisão do Victor): se o usuário ligou "On-screen gamepad", o pad aparece mesmo com controle. Não ponha alvos tocáveis embaixo dele.
   - **Não filtre o dedo**: o toque sempre chega ao jogo. Marque certo quais cenas são menu e garanta que o clique do jogo leve ao mesmo lugar que o A do controle (ex.: PLAY respeitando a fase salva).
 - **Instruções com o botão em uso**: use `{Key:<code>}` nos `replace` quando a tecla é texto vindo de XML. Quando é arte fixa, desenhe o rótulo em tempo de execução com `MiniWebPad.keyGlyph(code)` (0.17.3: ícone do pad já achatado em `M/L` numa caixa de 24, letra, ou `original` no teclado) e redesenhe no evento `miniweb:keymap`. Meta do Victor:
   - sem controle, o ícone (ou a letra) do botão do pad na tela;
