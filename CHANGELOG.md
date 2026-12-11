@@ -4,6 +4,13 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.18.0
+
+- Base de dados própria: o app agora traz o [miniWEB-db](https://github.com/victoriemini/miniWEB-db), que guarda o que o miniWEB sabe de cada jogo do Flashpoint, além do que o Flashpoint informa.
+- A página do jogo mostra o que a base sabe: o selo "Remaster miniWEB" na compatibilidade e, nos detalhes, desde qual versão o remaster existe, o estado dos controles (documentados, remapeados, testados) e o motor do jogo. Por enquanto: Righteous Quest e Fight-O-Sphere.
+- Franquias corrigidas pela base substituem as do Flashpoint quando existirem.
+- A lista de jogos cujo zip sumiu do servidor do Flashpoint passou a viver na base.
+
 ## 0.17.4
 
 - Righteous Quest: as teclas das instruções do jogo agora mostram o botão em uso, desenhado na fonte e com as cores da própria arte. No controle aparece a letra do botão ou o símbolo do PlayStation, e no toque o ícone do botão do controle na tela. No teclado, fica a arte original.

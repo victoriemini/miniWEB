@@ -33,6 +33,7 @@ public class GameActivity extends BaseActivity {
     private ImageView coverBackdrop, coverFront;
     private Library.Info info;
     private Flashpoint.Entry entry;   // Flashpoint catalog entry (store game), or null
+    private org.json.JSONObject dbEntry;   // miniWEB-db entry (remaster, controls, engine), or null
     private boolean aboutExpanded = false;
 
     @Override
@@ -47,6 +48,7 @@ public class GameActivity extends BaseActivity {
             return;
         }
         game = entry != null ? new Library.Game(f, entry) : new Library.Game(this, f, getIntent().getBooleanExtra("loose", false));
+        dbEntry = GameDb.find(this, entry != null ? entry.id : GameDb.idOf(game.gameKey));
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(Ui.BACKGROUND);
         s.setFillViewport(true);
@@ -162,6 +164,24 @@ public class GameActivity extends BaseActivity {
 
     private boolean installed() { return game.file.isFile(); }
 
+    private static String join(org.json.JSONArray a) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; a != null && i < a.length(); i++) b.append(i > 0 ? "; " : "").append(a.optString(i));
+        return b.toString();
+    }
+
+    /** Text of a miniWEB-db controls status, or 0. */
+    private static int controlsStatus(String s) {
+        switch (s) {
+            case "not-analyzed": return R.string.db_controls_not_analyzed;
+            case "documented": return R.string.db_controls_documented;
+            case "remapped": return R.string.db_controls_remapped;
+            case "tested": return R.string.db_controls_tested;
+            case "hard": return R.string.db_controls_hard;
+            default: return 0;
+        }
+    }
+
     private void updatePlayButton() {
         play.setText(installed() ? getString(R.string.play_button)
                 : getString(R.string.fp_install, formatSize(entry != null ? entry.size : 0)));
@@ -220,6 +240,7 @@ public class GameActivity extends BaseActivity {
         String type = shockwave ? "Shockwave (DirPlayer)" : game.flash() || "Flash".equals(info.engine) ? "Flash (Ruffle)"
                 : "HTML5" + (info.engine != null ? " · " + info.engine : "");
         chips.addView(chip(type));
+        if (dbEntry != null && dbEntry.has("remaster")) chips.addView(chip(getString(R.string.db_remaster_chip)));
         boolean cursor = cfg.cursor != null ? cfg.cursor : info.cfg.has("cursor") ? info.cfg.optBoolean("cursor")
                 : game.flash() || "Flash".equals(info.engine) || shockwave;
         boolean gamepad = cfg.gamepad != null ? cfg.gamepad : info.cfg.optBoolean("gamepad", true);
@@ -265,13 +286,25 @@ public class GameActivity extends BaseActivity {
             if (!entry.publisher.isEmpty()) l.add(new String[]{getString(R.string.publisher), entry.publisher});
             if (!entry.date.isEmpty()) l.add(new String[]{getString(R.string.release_date), entry.date});
             if (!entry.series.isEmpty()) l.add(new String[]{getString(R.string.series), entry.series});
-            if (!entry.franchises.isEmpty()) l.add(new String[]{getString(R.string.franchises), entry.franchises});
+            String fr = dbEntry != null && dbEntry.has("franchises") ? join(dbEntry.optJSONArray("franchises")) : entry.franchises;
+            if (!fr.isEmpty()) l.add(new String[]{getString(R.string.franchises), fr});
             if (!entry.alternateTitles.isEmpty()) l.add(new String[]{getString(R.string.alternate_titles), entry.alternateTitles});
             if (!entry.playMode.isEmpty()) l.add(new String[]{getString(R.string.play_mode), entry.playMode});
             if (!entry.notes.isEmpty()) l.add(new String[]{getString(R.string.fp_notes), entry.notes.trim()});
             if (!entry.language.isEmpty()) l.add(new String[]{getString(R.string.language), entry.language});
             if (!entry.status.isEmpty() && !entry.status.equals("Playable")) l.add(new String[]{getString(R.string.status), entry.status});
             l.add(new String[]{getString(R.string.source), getString(R.string.fp_source)});
+        }
+        if (dbEntry != null) {
+            org.json.JSONObject r = dbEntry.optJSONObject("remaster");
+            if (r != null) l.add(new String[]{getString(R.string.db_remaster), getString(R.string.db_remaster_since, r.optString("since"))});
+            org.json.JSONObject ctl = dbEntry.optJSONObject("controls");
+            if (ctl != null) {
+                int st = controlsStatus(ctl.optString("status"));
+                if (st != 0) l.add(new String[]{getString(R.string.db_controls), getString(st)});
+            }
+            org.json.JSONObject en = dbEntry.optJSONObject("engine");
+            if (en != null) l.add(new String[]{getString(R.string.db_engine), en.optString("name") + (en.has("language") ? " · " + en.optString("language") : "")});
         }
         long time = Prefs.playTime(this, game.gameKey);
         l.add(new String[]{getString(R.string.play_time), time < 60_000 ? getString(time == 0 ? R.string.never_played : R.string.under_a_minute) : formatDuration(this, time)});

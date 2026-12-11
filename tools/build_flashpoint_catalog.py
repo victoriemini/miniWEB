@@ -12,8 +12,8 @@ page, download the zip (gib-roms/Games/<id>-<dateAdded in ms>.zip), check it (sh
 The sqlite file is not updated often (the one from 2024 points to zips that were rebuilt since, which gives 404).
 --updates applies the changes made after it, saved by tools/fetch_fpfss_updates.py (the FPFSS API the Flashpoint
 launcher syncs from): new data packs, edited, new and deleted games.
---skip leaves out the games listed in a file (one id per line, "#" comments): zips missing from the download server
-(tools/flashpoint_unavailable.txt).
+--skip leaves out the games whose zip is missing from the download server: the "unavailable" table of the miniWEB-db
+SQLite (assets/db/miniweb-db.sqlite, see tools/fetch-db.sh), or a text file with one id per line ("#" comments).
 Each game gets "franchises": its tags in the "copyright" category (Adventure Time, Ben 10...), and "franchiseAliases":
 the other names of those tags (Billy & Mandy for Grim & Evil, Pokemon...), from tags.json in the updates folder (current
 FPFSS tags) or else from the sqlite. Flashpoint moved the franchise out of many titles
@@ -143,8 +143,13 @@ def main():
     skip = set()
     if "--skip" in args:
         i = args.index("--skip")
-        with open(args[i + 1], encoding="utf-8") as f:
-            skip = {l.split("#")[0].strip() for l in f} - {""}
+        if args[i + 1].endswith(".sqlite"):
+            db = sqlite3.connect("file:" + args[i + 1] + "?mode=ro", uri=True)
+            skip = {r[0] for r in db.execute("SELECT id FROM unavailable")}
+            db.close()
+        else:
+            with open(args[i + 1], encoding="utf-8") as f:
+                skip = {l.split("#")[0].strip() for l in f} - {""}
         del args[i:i + 2]
     if not args:
         sys.exit(__doc__)

@@ -370,4 +370,14 @@
     <string name="input_touch">Tela de toque: gamepad na tela</string>
     <string name="pad_hide">Esconder o gamepad na tela com controle</string>
     <string name="pad_hide_desc">Esconde o gamepad na tela enquanto houver controle, teclado ou mouse conectado</string>
+    <string name="db_remaster_chip">Remaster miniWEB</string>
+    <string name="db_remaster">Remaster</string>
+    <string name="db_remaster_since">miniWEB, desde a %1$s</string>
+    <string name="db_controls">Controles</string>
+    <string name="db_controls_not_analyzed">Ainda não analisados</string>
+    <string name="db_controls_documented">Documentados</string>
+    <string name="db_controls_remapped">Remapeados para o controle</string>
+    <string name="db_controls_tested">Remapeados e testados</string>
+    <string name="db_controls_hard">Difíceis de remapear</string>
+    <string name="db_engine">Motor</string>
 </resources>
