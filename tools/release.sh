@@ -25,6 +25,13 @@ git fetch -q origin
 NOTES=$(awk -v v="$VER" '$0=="## "v{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md | sed -e '/./,$!d')
 [ -n "$NOTES" ] || { echo "CHANGELOG.md has no '## $VER' section." >&2; exit 1; }
 
+# on-screen gamepad icons: Tabler Icons pinned in tools/pad-icons.sh. Only a warning: a new version can redraw or
+# rename icons, so updating is a choice (run pad-icons.sh with TABLER_REF and look at the pad on a device).
+TABLER=$(sed -n 's/.*TABLER_REF:-\(v[0-9.]*\)}.*/\1/p' tools/pad-icons.sh)
+TABLER_NEW=$(curl -fsS -m 5 https://api.github.com/repos/tabler/tabler-icons/releases/latest 2>/dev/null \
+  | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' || true)
+[ -n "$TABLER_NEW" ] && [ "$TABLER_NEW" != "$TABLER" ] && echo "NOTE: Tabler Icons $TABLER_NEW is out (pad icons use $TABLER)." >&2
+
 if [ -z "${GH_TOKEN:-}" ] && command -v security >/dev/null; then
   GH_TOKEN=$(security find-generic-password -s miniweb-github-release -w 2>/dev/null || true)
 fi
