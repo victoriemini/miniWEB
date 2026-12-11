@@ -49,16 +49,6 @@
       "option": "responsive"
     },
     {
-      "path": "root/AssetLibrary.swf",
-      "swfpatch": "assets-keys.swfpatch",
-      "option": "instructions",
-      "needs": "spaceKey",
-      "inputs": [
-        "gamepad",
-        "touch"
-      ]
-    },
-    {
       "path": "root/global/gui/guiMainMenu.xml",
       "option": "navigation",
       "replace": {

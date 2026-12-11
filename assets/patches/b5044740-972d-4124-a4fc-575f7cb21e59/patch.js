@@ -1,7 +1,8 @@
 /*
  * miniWEB patch for "Adventure Time: Righteous Quest" (Flashpoint b5044740, Bamtang 2010). Loaded into the Flash page
  * when the game's patches are on. Needs the SWF hooks of game.swfpatch (tools/flash/righteous-quest.hooks.json):
- * window.__mwEvent calls and the ExternalInterface callbacks mwBtn, mwLayout, mwHud, mwGoto, mwText and the cheats.
+ * window.__mwEvent calls and the ExternalInterface callbacks mwBtn, mwLayout, mwHud, mwGoto, mwText, mwKeys, mwArrows
+ * and the cheats.
  *
  * - responsive: the hooks put the stage in NO_SCALE and give the level's camera the stage's size, so the page gives the
  *   stage the screen's shape (1:1 to 16:9, at least 600x400) and scales it to fill the screen. The menus (600x400 art)
@@ -11,7 +12,11 @@
  *   game's own hover art (its over state) and A clicks it with the game's own click listeners. No mouse, no cursor, no
  *   touch: nothing depends on coordinates. D-pad picks on the title; one-button screens just light their button.
  * - save: the game saves nothing. The level reached is kept here (localStorage); with more than level 1 reached, the
- *   title shows "LEVEL n" above PLAY (the highest reached; up/down picks another) and PLAY starts there (the game's own screen change, mwGoto).
+ *   title shows "LEVEL n" above PLAY (the highest reached; up/down picks another, or a tap/click on the line and its
+ *   arrows, mwArrows) and PLAY starts there (the game's own screen change, mwGoto).
+ * - instructions: the keys drawn on the art ("SPACE", "Z") show the button that sends them (mwKeys): the gamepad's
+ *   letter in the art's font or its PlayStation symbol, the on-screen gamepad's icon in touch, the original with the
+ *   keyboard. From MiniWebPad.keyGlyph (app 0.17.3+); redrawn on "miniweb:keymap".
  * - input mode (MiniWebPad.inputMode(), updated by window.__miniwebInput): "gamepad" and "touch" (on-screen gamepad)
  *   get the navigation; "keyboard" (keyboard and mouse) gets the original game: no navigation, every touch passes.
  * - touch: a finger always reaches the game (its own buttons take taps). Touch in landscape (MiniWebPad.touchUi(),
@@ -41,7 +46,8 @@
         input = String(mode || 'gamepad');
         if (tui !== undefined) touchUi = !!tui;
         relight(wasHl);
-        if (nav() !== was) { levelText(); tellScene(); }
+        if (nav() !== was) tellScene();
+        levelText(); keys(true);
     };
 
     function player() { return document.querySelector('ruffle-player,ruffle-object,ruffle-embed'); }
@@ -147,6 +153,7 @@
         tellScene();
         light();
         if (name === 'title') { P.start = saved(); levelText(); [80, 600].forEach(function (t) { setTimeout(levelText, t); }); }
+        if (name !== 'game') keysSoon();
         if (SAFE[name]) [40, 700, 1600].forEach(function (t) { setTimeout(function () { if (P.scene === name) layout(); }, t); });
     }
     var POPUP = {popup: 1, pausehelp: 1, intro: 1, score: 1};
@@ -157,7 +164,8 @@
         switch (e) {
             case 'screen':
                 // PLAY tapped on the title (the game's own click goes to level 1): start at the chosen level instead
-                if (a === 'GuiCutScene01' && P.scene === 'title' && P.start > 1 && !P.going) { var to = P.start; setTimeout(function () { startAt(to); }, 0); }
+                // (also PLAY on the second instructions page, which the title's INSTRUCTIONS leads to)
+                if (a === 'GuiCutScene01' && (P.scene === 'title' || P.scene === 'help2') && P.start > 1 && !P.going) { var to = P.start; setTimeout(function () { startAt(to); }, 0); }
                 P.going = false;
                 hush();
                 P.ready = false;   // its first button lights on 'ready'
@@ -176,7 +184,7 @@
                 if (!quiet && POPUP[P.scene]) setScene('game');
                 break;
             case 'ready':   // the screen's first tick: its buttons are built (a hover set before that can be undone)
-                P.ready = true; light();
+                P.ready = true; light(); keys(true);
                 break;
             case 'level':
                 P.level = +a || 1;
@@ -234,7 +242,9 @@
         if (P.scene !== 'title') return;
         var top = saved();
         if (P.start > top) P.start = top;
-        call('mwText', 'mwLevel', top > 1 && nav() ? 'LEVEL ' + P.start : '');
+        var show = top > 1 && opts.navigation !== false;
+        call('mwText', 'mwLevel', show ? 'LEVEL ' + P.start : '');
+        levelArrows(show, pointer());
     }
     function startAt(n) {
         unlight();
@@ -242,6 +252,178 @@
         if (n >= 4) call('mwGoto', 'GuiGame', 4);   // the boss comes right after level 3, without a story page
         else call('mwGoto', 'GuiCutScene0' + n, n);
     }
+
+    // ------------------------------------------------------------------ key labels on the art (mwKeys)
+    // The instructions and hints draw the keys as static texts of the art ("SPACE", "Z"). With the keyboard they stay;
+    // with a gamepad they hide and the button that sends the key is drawn in their place (mwKeys), with the text's
+    // matrix, colour transform and filters: the gamepad's letter in the art's own font, a PlayStation symbol, or the
+    // on-screen gamepad's icon (touch, from its gameplay state). MiniWebPad.keyGlyph(code) (app 0.17.3) says which.
+    var KEYTEXT = {Space: 'SPACE', KeyZ: 'Z'};   // DOM key code -> the art's text
+    var KEYMAX = {Space: 3.6, KeyZ: 1.1};   // widest label that fits its place, in text heights ("Z" sits in a small circle)
+    // outlines of the game's key-art font (JottFLF, AssetLibrary font 77; tools/flash/glyphs.py): per letter its advance
+    // and [op, x, y, ...] (0 moveTo, 1 lineTo) in units of the cap height, baseline at 0, y down
+    var FONT = {
+        'A': [0.99, [0,0.74,-1.02,1,0.68,-0.99,1,0.61,-0.95,1,0.54,-0.9,1,0.47,-0.84,1,0.4,-0.77,1,0.34,-0.69,1,0.27,-0.6,1,0.21,-0.5,1,0.15,-0.39,1,0.09,-0.28,1,0.05,-0.16,1,0.01,-0.03,1,0,-0.01,1,0.01,0,1,0.01,0.02,1,0.02,0.03,1,0.04,0.03,1,0.05,0.04,1,0.06,0.04,1,0.08,0.04,1,0.09,0.03,1,0.11,0.03,1,0.12,0.01,1,0.12,-0,1,0.14,-0.05,1,0.15,-0.09,1,0.16,-0.13,1,0.17,-0.16,1,0.19,-0.19,1,0.2,-0.21,1,0.21,-0.24,1,0.22,-0.26,1,0.22,-0.28,1,0.23,-0.3,1,0.24,-0.32,1,0.25,-0.34,1,0.29,-0.34,1,0.76,-0.39,1,0.8,-0.39,1,0.8,-0.39,1,0.8,-0.38,1,0.8,-0.37,1,0.8,-0.35,1,0.8,-0.32,1,0.8,-0.29,1,0.8,-0.25,1,0.8,-0.21,1,0.8,-0.17,1,0.79,-0.12,1,0.79,-0.06,1,0.78,0,1,0.78,0.02,1,0.79,0.03,1,0.8,0.04,1,0.81,0.05,1,0.82,0.06,1,0.84,0.06,1,0.85,0.06,1,0.86,0.05,1,0.88,0.05,1,0.89,0.03,1,0.9,0.02,1,0.9,0,1,0.91,-0.16,1,0.92,-0.31,1,0.92,-0.44,1,0.91,-0.56,1,0.89,-0.67,1,0.87,-0.76,1,0.85,-0.84,1,0.83,-0.91,1,0.8,-0.96,1,0.78,-0.99,1,0.76,-1.01,1,0.74,-1.02,1,0.74,-1.02,0,0.7,-0.87,1,0.71,-0.87,1,0.71,-0.86,1,0.72,-0.85,1,0.73,-0.82,1,0.74,-0.8,1,0.75,-0.77,1,0.76,-0.73,1,0.76,-0.69,1,0.77,-0.65,1,0.78,-0.61,1,0.79,-0.56,1,0.79,-0.51,1,0.79,-0.51,1,0.78,-0.51,1,0.78,-0.51,1,0.77,-0.51,1,0.77,-0.51,1,0.76,-0.51,1,0.35,-0.47,1,0.32,-0.46,1,0.34,-0.5,1,0.37,-0.54,1,0.4,-0.58,1,0.43,-0.62,1,0.46,-0.66,1,0.5,-0.69,1,0.53,-0.73,1,0.57,-0.77,1,0.6,-0.8,1,0.64,-0.83,1,0.67,-0.85,1,0.7,-0.87,1,0.7,-0.87]],
+        'B': [1.06, [0,0.11,-0.12,1,0.07,-0.12,1,0.05,-0.11,1,0.03,-0.11,1,0.02,-0.1,1,0.01,-0.08,1,0.01,-0.07,1,0,-0.06,1,0.01,-0.04,1,0.01,-0.03,1,0.02,-0.02,1,0.03,-0.01,1,0.05,0,1,0.06,0,1,0.08,0,1,0.1,0,1,0.14,0,1,0.18,-0,1,0.22,-0,1,0.27,-0.01,1,0.33,-0.01,1,0.38,-0.02,1,0.44,-0.03,1,0.51,-0.04,1,0.57,-0.05,1,0.63,-0.06,1,0.69,-0.08,1,0.74,-0.1,1,0.8,-0.12,1,0.85,-0.14,1,0.89,-0.17,1,0.93,-0.2,1,0.96,-0.23,1,0.99,-0.27,1,1,-0.31,1,1.01,-0.36,1,1,-0.41,1,0.99,-0.46,1,0.97,-0.49,1,0.95,-0.52,1,0.92,-0.54,1,0.9,-0.56,1,0.87,-0.58,1,0.84,-0.59,1,0.82,-0.6,1,0.8,-0.6,1,0.77,-0.61,1,0.76,-0.61,1,0.75,-0.61,1,0.75,-0.61,1,0.75,-0.61,1,0.76,-0.62,1,0.77,-0.62,1,0.78,-0.63,1,0.8,-0.64,1,0.82,-0.65,1,0.83,-0.67,1,0.85,-0.69,1,0.86,-0.71,1,0.87,-0.74,1,0.88,-0.76,1,0.88,-0.8,1,0.87,-0.85,1,0.85,-0.89,1,0.82,-0.92,1,0.78,-0.95,1,0.74,-0.97,1,0.69,-0.98,1,0.63,-0.99,1,0.57,-1,1,0.51,-1,1,0.45,-1,1,0.39,-0.99,1,0.33,-0.98,1,0.28,-0.98,1,0.23,-0.97,1,0.18,-0.95,1,0.14,-0.94,1,0.11,-0.93,1,0.08,-0.93,1,0.07,-0.92,1,0.05,-0.9,1,0.05,-0.89,1,0.04,-0.88,1,0.04,-0.86,1,0.04,-0.85,1,0.05,-0.83,1,0.06,-0.82,1,0.07,-0.82,1,0.09,-0.81,1,0.1,-0.81,1,0.12,-0.81,1,0.16,-0.82,1,0.2,-0.84,1,0.24,-0.85,1,0.29,-0.85,1,0.33,-0.86,1,0.38,-0.87,1,0.42,-0.87,1,0.47,-0.88,1,0.51,-0.88,1,0.55,-0.88,1,0.59,-0.88,1,0.63,-0.87,1,0.66,-0.87,1,0.69,-0.86,1,0.72,-0.85,1,0.74,-0.83,1,0.75,-0.81,1,0.76,-0.79,1,0.76,-0.77,1,0.76,-0.75,1,0.74,-0.74,1,0.73,-0.72,1,0.71,-0.71,1,0.69,-0.69,1,0.66,-0.68,1,0.64,-0.67,1,0.61,-0.66,1,0.59,-0.65,1,0.57,-0.64,1,0.56,-0.64,1,0.54,-0.63,1,0.53,-0.62,1,0.53,-0.61,1,0.52,-0.6,1,0.52,-0.59,1,0.52,-0.58,1,0.52,-0.57,1,0.53,-0.56,1,0.53,-0.55,1,0.54,-0.54,1,0.55,-0.54,1,0.56,-0.54,1,0.58,-0.54,1,0.6,-0.53,1,0.63,-0.53,1,0.66,-0.53,1,0.69,-0.53,1,0.72,-0.52,1,0.75,-0.51,1,0.78,-0.5,1,0.81,-0.49,1,0.84,-0.47,1,0.86,-0.44,1,0.88,-0.41,1,0.89,-0.37,1,0.89,-0.34,1,0.87,-0.31,1,0.84,-0.28,1,0.8,-0.25,1,0.76,-0.23,1,0.71,-0.21,1,0.65,-0.19,1,0.59,-0.18,1,0.53,-0.16,1,0.48,-0.15,1,0.42,-0.14,1,0.37,-0.14,1,0.32,-0.13,1,0.28,-0.13,1,0.25,-0.12,1,0.24,-0.12,1,0.23,-0.12,1,0.24,-0.18,1,0.26,-0.23,1,0.27,-0.28,1,0.28,-0.34,1,0.29,-0.39,1,0.31,-0.44,1,0.32,-0.49,1,0.32,-0.55,1,0.33,-0.6,1,0.34,-0.66,1,0.34,-0.71,1,0.35,-0.77,1,0.35,-0.78,1,0.34,-0.8,1,0.33,-0.81,1,0.32,-0.82,1,0.31,-0.82,1,0.29,-0.82,1,0.28,-0.82,1,0.26,-0.82,1,0.25,-0.81,1,0.24,-0.8,1,0.23,-0.79,1,0.23,-0.77,1,0.22,-0.72,1,0.22,-0.66,1,0.21,-0.61,1,0.2,-0.56,1,0.2,-0.5,1,0.19,-0.45,1,0.18,-0.4,1,0.17,-0.34,1,0.16,-0.29,1,0.14,-0.23,1,0.13,-0.17,1,0.11,-0.12,1,0.11,-0.12]],
+        'X': [0.88, [0,0.26,-0.96,1,0.25,-0.98,1,0.24,-0.98,1,0.23,-0.99,1,0.21,-0.99,1,0.2,-0.99,1,0.18,-0.98,1,0.17,-0.97,1,0.16,-0.96,1,0.16,-0.95,1,0.15,-0.93,1,0.15,-0.92,1,0.16,-0.9,1,0.18,-0.87,1,0.2,-0.83,1,0.22,-0.79,1,0.24,-0.75,1,0.26,-0.71,1,0.28,-0.68,1,0.3,-0.65,1,0.31,-0.62,1,0.33,-0.59,1,0.34,-0.57,1,0.34,-0.56,1,0.35,-0.56,1,0.34,-0.55,1,0.33,-0.54,1,0.32,-0.53,1,0.3,-0.5,1,0.27,-0.47,1,0.24,-0.43,1,0.21,-0.39,1,0.17,-0.34,1,0.13,-0.29,1,0.09,-0.22,1,0.05,-0.16,1,0.01,-0.09,1,0,-0.07,1,-0,-0.05,1,0,-0.03,1,0.01,-0.02,1,0.02,-0.01,1,0.03,0,1,0.04,0.01,1,0.06,0.01,1,0.07,0.01,1,0.09,0,1,0.1,-0.01,1,0.11,-0.02,1,0.15,-0.09,1,0.19,-0.16,1,0.23,-0.21,1,0.26,-0.26,1,0.29,-0.31,1,0.32,-0.35,1,0.35,-0.38,1,0.37,-0.41,1,0.39,-0.43,1,0.4,-0.44,1,0.41,-0.45,1,0.41,-0.45,1,0.41,-0.45,1,0.42,-0.43,1,0.43,-0.41,1,0.45,-0.38,1,0.46,-0.35,1,0.48,-0.31,1,0.5,-0.26,1,0.53,-0.22,1,0.55,-0.17,1,0.58,-0.12,1,0.6,-0.07,1,0.62,-0.03,1,0.63,-0.01,1,0.64,-0,1,0.66,0.01,1,0.67,0.01,1,0.68,0.01,1,0.7,0,1,0.71,-0.01,1,0.72,-0.02,1,0.73,-0.03,1,0.73,-0.05,1,0.73,-0.06,1,0.72,-0.08,1,0.7,-0.14,1,0.67,-0.2,1,0.64,-0.25,1,0.62,-0.31,1,0.59,-0.36,1,0.57,-0.4,1,0.55,-0.44,1,0.53,-0.48,1,0.52,-0.5,1,0.5,-0.53,1,0.5,-0.54,1,0.5,-0.54,1,0.5,-0.55,1,0.51,-0.56,1,0.53,-0.57,1,0.55,-0.6,1,0.58,-0.62,1,0.61,-0.65,1,0.64,-0.69,1,0.68,-0.72,1,0.72,-0.76,1,0.77,-0.8,1,0.81,-0.85,1,0.86,-0.89,1,0.87,-0.9,1,0.88,-0.91,1,0.88,-0.93,1,0.88,-0.94,1,0.87,-0.96,1,0.87,-0.97,1,0.85,-0.98,1,0.84,-0.99,1,0.83,-0.99,1,0.81,-0.99,1,0.79,-0.99,1,0.78,-0.97,1,0.73,-0.93,1,0.69,-0.89,1,0.64,-0.85,1,0.6,-0.82,1,0.57,-0.78,1,0.53,-0.75,1,0.51,-0.72,1,0.48,-0.7,1,0.46,-0.68,1,0.45,-0.66,1,0.44,-0.65,1,0.43,-0.65,1,0.43,-0.65,1,0.43,-0.66,1,0.42,-0.68,1,0.4,-0.7,1,0.39,-0.73,1,0.37,-0.76,1,0.36,-0.79,1,0.34,-0.82,1,0.32,-0.86,1,0.3,-0.89,1,0.28,-0.93,1,0.26,-0.96,1,0.26,-0.96]],
+        'Y': [0.91, [0,0.44,-0.02,1,0.47,-0.15,1,0.49,-0.25,1,0.5,-0.34,1,0.5,-0.4,1,0.51,-0.43,1,0.51,-0.45,1,0.54,-0.48,1,0.57,-0.51,1,0.6,-0.54,1,0.63,-0.57,1,0.66,-0.6,1,0.69,-0.64,1,0.72,-0.67,1,0.76,-0.71,1,0.79,-0.75,1,0.82,-0.79,1,0.86,-0.84,1,0.89,-0.89,1,0.9,-0.91,1,0.9,-0.92,1,0.9,-0.94,1,0.89,-0.96,1,0.88,-0.97,1,0.87,-0.98,1,0.86,-0.98,1,0.85,-0.99,1,0.83,-0.99,1,0.82,-0.98,1,0.8,-0.97,1,0.79,-0.96,1,0.78,-0.93,1,0.76,-0.9,1,0.73,-0.87,1,0.71,-0.83,1,0.68,-0.8,1,0.65,-0.77,1,0.62,-0.73,1,0.59,-0.7,1,0.56,-0.67,1,0.53,-0.64,1,0.51,-0.62,1,0.49,-0.6,1,0.47,-0.58,1,0.46,-0.57,1,0.46,-0.57,1,0.39,-0.63,1,0.33,-0.69,1,0.28,-0.75,1,0.22,-0.81,1,0.18,-0.88,1,0.14,-0.95,1,0.13,-0.97,1,0.12,-0.98,1,0.1,-0.98,1,0.09,-0.99,1,0.07,-0.98,1,0.06,-0.98,1,0.05,-0.97,1,0.04,-0.96,1,0.03,-0.94,1,0.03,-0.92,1,0.03,-0.9,1,0.04,-0.88,1,0.06,-0.84,1,0.08,-0.81,1,0.11,-0.77,1,0.13,-0.74,1,0.16,-0.7,1,0.19,-0.67,1,0.22,-0.64,1,0.25,-0.6,1,0.28,-0.57,1,0.32,-0.54,1,0.35,-0.5,1,0.39,-0.47,1,0.39,-0.46,1,0.39,-0.45,1,0.39,-0.44,1,0.39,-0.42,1,0.38,-0.39,1,0.38,-0.35,1,0.37,-0.32,1,0.37,-0.27,1,0.36,-0.22,1,0.35,-0.17,1,0.34,-0.11,1,0.32,-0.05,1,0.32,-0.03,1,0.32,-0.01,1,0.33,0,1,0.34,0.01,1,0.35,0.02,1,0.37,0.03,1,0.38,0.03,1,0.39,0.02,1,0.41,0.02,1,0.42,0.01,1,0.43,-0.01,1,0.44,-0.02,1,0.44,-0.02]],
+        'L': [0.96, [0,0.11,-0.04,1,0.13,-0.02,1,0.15,0,1,0.19,0.01,1,0.23,0.02,1,0.27,0.02,1,0.32,0.02,1,0.37,0.02,1,0.42,0.02,1,0.47,0.01,1,0.53,0,1,0.58,-0,1,0.63,-0.01,1,0.68,-0.02,1,0.72,-0.03,1,0.76,-0.04,1,0.8,-0.05,1,0.83,-0.05,1,0.85,-0.06,1,0.87,-0.07,1,0.88,-0.07,1,0.89,-0.09,1,0.9,-0.1,1,0.9,-0.12,1,0.9,-0.13,1,0.9,-0.15,1,0.89,-0.16,1,0.88,-0.17,1,0.86,-0.18,1,0.84,-0.18,1,0.82,-0.18,1,0.76,-0.16,1,0.69,-0.15,1,0.63,-0.13,1,0.56,-0.12,1,0.5,-0.11,1,0.44,-0.1,1,0.39,-0.1,1,0.34,-0.09,1,0.3,-0.09,1,0.26,-0.09,1,0.24,-0.1,1,0.22,-0.11,1,0.22,-0.12,1,0.22,-0.14,1,0.22,-0.16,1,0.22,-0.19,1,0.22,-0.22,1,0.23,-0.26,1,0.23,-0.31,1,0.24,-0.35,1,0.25,-0.4,1,0.26,-0.46,1,0.27,-0.51,1,0.29,-0.57,1,0.3,-0.62,1,0.32,-0.68,1,0.34,-0.74,1,0.36,-0.79,1,0.38,-0.85,1,0.4,-0.9,1,0.41,-0.92,1,0.41,-0.94,1,0.41,-0.95,1,0.4,-0.97,1,0.39,-0.98,1,0.37,-0.98,1,0.36,-0.98,1,0.35,-0.98,1,0.33,-0.98,1,0.32,-0.97,1,0.3,-0.96,1,0.29,-0.95,1,0.27,-0.9,1,0.25,-0.85,1,0.24,-0.8,1,0.22,-0.74,1,0.2,-0.68,1,0.18,-0.62,1,0.16,-0.55,1,0.15,-0.49,1,0.14,-0.43,1,0.12,-0.37,1,0.11,-0.31,1,0.1,-0.26,1,0.1,-0.21,1,0.09,-0.16,1,0.09,-0.12,1,0.1,-0.08,1,0.1,-0.06,1,0.11,-0.04,1,0.11,-0.04]],
+        'R': [1.08, [0,0.38,-0.37,1,0.38,-0.37,1,0.39,-0.36,1,0.4,-0.35,1,0.42,-0.33,1,0.45,-0.31,1,0.48,-0.28,1,0.52,-0.25,1,0.55,-0.22,1,0.6,-0.19,1,0.65,-0.16,1,0.7,-0.12,1,0.75,-0.09,1,0.81,-0.06,1,0.87,-0.03,1,0.93,0,1,0.95,0.01,1,0.97,0.01,1,0.99,0.01,1,1,-0,1,1.01,-0.01,1,1.02,-0.02,1,1.03,-0.04,1,1.03,-0.05,1,1.03,-0.07,1,1.02,-0.08,1,1,-0.09,1,0.98,-0.1,1,0.91,-0.14,1,0.84,-0.18,1,0.78,-0.21,1,0.73,-0.25,1,0.68,-0.28,1,0.64,-0.3,1,0.61,-0.33,1,0.58,-0.35,1,0.56,-0.37,1,0.55,-0.38,1,0.54,-0.39,1,0.53,-0.39,1,0.54,-0.39,1,0.55,-0.4,1,0.57,-0.4,1,0.59,-0.4,1,0.62,-0.41,1,0.66,-0.42,1,0.69,-0.43,1,0.73,-0.44,1,0.77,-0.46,1,0.81,-0.48,1,0.85,-0.5,1,0.89,-0.52,1,0.92,-0.55,1,0.95,-0.58,1,0.98,-0.62,1,1.01,-0.66,1,1.02,-0.7,1,1.03,-0.75,1,1.03,-0.8,1,1.02,-0.84,1,1,-0.88,1,0.98,-0.92,1,0.94,-0.94,1,0.9,-0.97,1,0.85,-0.98,1,0.79,-1,1,0.73,-1,1,0.67,-1.01,1,0.6,-1.01,1,0.53,-1,1,0.45,-0.99,1,0.38,-0.97,1,0.3,-0.95,1,0.23,-0.93,1,0.16,-0.9,1,0.09,-0.87,1,0.07,-0.85,1,0.05,-0.84,1,0.05,-0.83,1,0.04,-0.81,1,0.04,-0.8,1,0.05,-0.78,1,0.05,-0.77,1,0.06,-0.76,1,0.08,-0.75,1,0.09,-0.75,1,0.11,-0.75,1,0.13,-0.75,1,0.18,-0.78,1,0.24,-0.8,1,0.29,-0.82,1,0.34,-0.84,1,0.39,-0.85,1,0.44,-0.86,1,0.48,-0.87,1,0.52,-0.88,1,0.56,-0.88,1,0.59,-0.89,1,0.63,-0.89,1,0.66,-0.89,1,0.67,-0.89,1,0.7,-0.89,1,0.72,-0.89,1,0.75,-0.88,1,0.78,-0.88,1,0.81,-0.87,1,0.84,-0.86,1,0.87,-0.85,1,0.89,-0.83,1,0.91,-0.81,1,0.92,-0.79,1,0.92,-0.76,1,0.91,-0.73,1,0.89,-0.69,1,0.87,-0.66,1,0.84,-0.64,1,0.81,-0.61,1,0.77,-0.59,1,0.73,-0.57,1,0.69,-0.56,1,0.65,-0.54,1,0.6,-0.53,1,0.56,-0.52,1,0.53,-0.51,1,0.49,-0.51,1,0.46,-0.5,1,0.43,-0.5,1,0.41,-0.5,1,0.4,-0.49,1,0.4,-0.49,1,0.4,-0.5,1,0.4,-0.52,1,0.41,-0.56,1,0.42,-0.61,1,0.43,-0.68,1,0.44,-0.75,1,0.44,-0.77,1,0.43,-0.79,1,0.42,-0.8,1,0.41,-0.81,1,0.4,-0.82,1,0.38,-0.82,1,0.37,-0.82,1,0.35,-0.82,1,0.34,-0.81,1,0.33,-0.79,1,0.32,-0.78,1,0.32,-0.76,1,0.31,-0.71,1,0.3,-0.66,1,0.29,-0.6,1,0.28,-0.54,1,0.27,-0.47,1,0.26,-0.4,1,0.25,-0.34,1,0.24,-0.27,1,0.22,-0.21,1,0.21,-0.14,1,0.2,-0.09,1,0.19,-0.04,1,0.18,-0.02,1,0.19,-0,1,0.19,0.01,1,0.2,0.02,1,0.22,0.03,1,0.23,0.03,1,0.24,0.03,1,0.26,0.03,1,0.27,0.03,1,0.29,0.02,1,0.3,0,1,0.3,-0.01,1,0.31,-0.03,1,0.31,-0.05,1,0.32,-0.07,1,0.32,-0.1,1,0.33,-0.13,1,0.34,-0.17,1,0.34,-0.2,1,0.35,-0.23,1,0.36,-0.26,1,0.36,-0.29,1,0.37,-0.32,1,0.37,-0.34,1,0.37,-0.36,1,0.38,-0.37,1,0.38,-0.37,1,0.38,-0.37]],
+        '1': [0.71, [0,0.33,-0.03,1,0.48,-0.94,1,0.48,-0.95,1,0.48,-0.96,1,0.48,-0.97,1,0.47,-0.98,1,0.47,-0.99,1,0.46,-0.99,1,0.45,-1,1,0.44,-1,1,0.43,-1,1,0.42,-0.99,1,0.41,-0.99,1,0.4,-0.98,1,0.26,-0.92,1,0.25,-0.91,1,0.23,-0.89,1,0.23,-0.87,1,0.22,-0.86,1,0.22,-0.84,1,0.22,-0.83,1,0.23,-0.82,1,0.25,-0.81,1,0.26,-0.8,1,0.28,-0.8,1,0.3,-0.8,1,0.32,-0.81,1,0.34,-0.83,1,0.21,-0.05,1,0.21,-0.03,1,0.22,-0.02,1,0.22,-0.01,1,0.24,0.01,1,0.25,0.01,1,0.26,0.02,1,0.27,0.02,1,0.29,0.02,1,0.3,0.01,1,0.32,0,1,0.33,-0.01,1,0.33,-0.03,1,0.33,-0.03]],
+        '2': [0.71, [0,0.07,-0.85,1,0.06,-0.84,1,0.05,-0.82,1,0.05,-0.81,1,0.06,-0.79,1,0.06,-0.78,1,0.07,-0.77,1,0.08,-0.76,1,0.1,-0.76,1,0.11,-0.75,1,0.13,-0.75,1,0.14,-0.76,1,0.16,-0.77,1,0.2,-0.81,1,0.24,-0.83,1,0.27,-0.85,1,0.31,-0.87,1,0.33,-0.88,1,0.36,-0.88,1,0.38,-0.88,1,0.4,-0.88,1,0.41,-0.87,1,0.42,-0.86,1,0.43,-0.85,1,0.43,-0.84,1,0.44,-0.81,1,0.43,-0.79,1,0.42,-0.76,1,0.4,-0.72,1,0.38,-0.69,1,0.35,-0.65,1,0.32,-0.61,1,0.29,-0.57,1,0.26,-0.52,1,0.22,-0.47,1,0.19,-0.43,1,0.16,-0.38,1,0.13,-0.32,1,0.1,-0.27,1,0.07,-0.22,1,0.05,-0.16,1,0.03,-0.1,1,0.02,-0.05,1,0.02,-0.03,1,0.02,-0.02,1,0.03,-0,1,0.04,0,1,0.05,0.01,1,0.07,0,1,0.12,-0.01,1,0.17,-0.02,1,0.22,-0.03,1,0.26,-0.04,1,0.31,-0.04,1,0.35,-0.04,1,0.39,-0.04,1,0.42,-0.03,1,0.45,-0.03,1,0.49,-0.02,1,0.52,-0.01,1,0.55,-0,1,0.56,-0,1,0.58,-0,1,0.59,-0.01,1,0.61,-0.02,1,0.62,-0.03,1,0.62,-0.04,1,0.63,-0.05,1,0.63,-0.07,1,0.62,-0.08,1,0.61,-0.1,1,0.6,-0.11,1,0.59,-0.12,1,0.57,-0.12,1,0.54,-0.13,1,0.51,-0.14,1,0.47,-0.15,1,0.43,-0.15,1,0.39,-0.15,1,0.35,-0.16,1,0.31,-0.16,1,0.27,-0.16,1,0.23,-0.15,1,0.2,-0.15,1,0.17,-0.14,1,0.17,-0.15,1,0.18,-0.17,1,0.19,-0.19,1,0.21,-0.23,1,0.24,-0.27,1,0.26,-0.32,1,0.29,-0.36,1,0.31,-0.4,1,0.34,-0.44,1,0.37,-0.47,1,0.4,-0.51,1,0.42,-0.55,1,0.45,-0.58,1,0.47,-0.61,1,0.49,-0.65,1,0.51,-0.68,1,0.53,-0.71,1,0.54,-0.75,1,0.55,-0.78,1,0.56,-0.81,1,0.56,-0.84,1,0.55,-0.87,1,0.54,-0.9,1,0.52,-0.93,1,0.49,-0.96,1,0.46,-0.98,1,0.42,-0.99,1,0.38,-0.99,1,0.34,-0.99,1,0.3,-0.99,1,0.26,-0.97,1,0.21,-0.96,1,0.17,-0.93,1,0.13,-0.91,1,0.1,-0.88,1,0.07,-0.85,1,0.07,-0.85]]
+    };
+    // SVG path data -> polylines [[x, y, x, y...], ...] (lines, cubic and quadratic curves, arcs; curves flattened)
+    function svgPolys(d) {
+        var t = d.match(/[a-zA-Z]|-?(?:\d*\.\d+|\d+\.?)(?:e-?\d+)?/g) || [], i = 0, polys = [], cur = null;
+        var x = 0, y = 0, sx = 0, sy = 0, cmd = '', lcx = 0, lcy = 0, prev = '';
+        function n() { return +t[i++]; }
+        function to(px, py) { if (!cur) { cur = [x, y]; polys.push(cur); } cur.push(px, py); x = px; y = py; }
+        function cubic(x1, y1, x2, y2, ex, ey) {
+            var x0 = x, y0 = y;
+            for (var k = 1; k <= 8; k++) {
+                var u = k / 8, v = 1 - u;
+                to(v * v * v * x0 + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * ex,
+                   v * v * v * y0 + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * ey);
+            }
+            lcx = x2; lcy = y2;
+        }
+        function arc(rx, ry, rot, large, sweep, ex, ey) {
+            var x0 = x, y0 = y;
+            if (!rx || !ry) { to(ex, ey); return; }
+            var ph = rot * Math.PI / 180, c = Math.cos(ph), s = Math.sin(ph);
+            var dx = (x0 - ex) / 2, dy = (y0 - ey) / 2, x1 = c * dx + s * dy, y1 = -s * dx + c * dy;
+            rx = Math.abs(rx); ry = Math.abs(ry);
+            var l = x1 * x1 / (rx * rx) + y1 * y1 / (ry * ry);
+            if (l > 1) { rx *= Math.sqrt(l); ry *= Math.sqrt(l); }
+            var num = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1, den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+            var f = Math.sqrt(Math.max(0, num / den)) * (large === sweep ? -1 : 1);
+            var cx1 = f * rx * y1 / ry, cy1 = -f * ry * x1 / rx;
+            var cx = c * cx1 - s * cy1 + (x0 + ex) / 2, cy = s * cx1 + c * cy1 + (y0 + ey) / 2;
+            var a0 = Math.atan2((y1 - cy1) / ry, (x1 - cx1) / rx), a1 = Math.atan2((-y1 - cy1) / ry, (-x1 - cx1) / rx), da = a1 - a0;
+            if (sweep && da < 0) da += 2 * Math.PI;
+            if (!sweep && da > 0) da -= 2 * Math.PI;
+            var steps = Math.max(2, Math.ceil(Math.abs(da) / (Math.PI / 12)));
+            for (var k = 1; k <= steps; k++) {
+                var a = a0 + da * k / steps;
+                if (k === steps) to(ex, ey);
+                else to(cx + c * rx * Math.cos(a) - s * ry * Math.sin(a), cy + s * rx * Math.cos(a) + c * ry * Math.sin(a));
+            }
+        }
+        while (i < t.length) {
+            if (/[a-zA-Z]/.test(t[i])) cmd = t[i++];
+            var r = cmd === cmd.toLowerCase(), bx = r ? x : 0, by = r ? y : 0, C = cmd.toUpperCase();
+            if (C === 'M') { x = bx + n(); y = by + n(); sx = x; sy = y; cur = [x, y]; polys.push(cur); cmd = r ? 'l' : 'L'; }
+            else if (C === 'L') to(bx + n(), by + n());
+            else if (C === 'H') to(bx + n(), y);
+            else if (C === 'V') to(x, by + n());
+            else if (C === 'C') { var c1 = [bx + n(), by + n(), bx + n(), by + n(), bx + n(), by + n()]; cubic.apply(null, c1); }
+            else if (C === 'S') {
+                var rx1 = /[CS]/.test(prev) ? 2 * x - lcx : x, ry1 = /[CS]/.test(prev) ? 2 * y - lcy : y;
+                var c2 = [bx + n(), by + n(), bx + n(), by + n()]; cubic(rx1, ry1, c2[0], c2[1], c2[2], c2[3]);
+            } else if (C === 'Q') {
+                var q = [bx + n(), by + n(), bx + n(), by + n()];
+                cubic(x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y), q[2] + 2 / 3 * (q[0] - q[2]), q[3] + 2 / 3 * (q[1] - q[3]), q[2], q[3]);
+            } else if (C === 'A') { var a7 = [n(), n(), n(), n(), n(), bx + n(), by + n()]; arc.apply(null, a7); }
+            else if (C === 'Z') { to(sx, sy); cur = null; }
+            else { i++; continue; }
+            prev = C;
+        }
+        return polys;
+    }
+    // stroke spec for mwKeys: paths of a viewBox (default 0 0 24 24, stroke 2 in 24) drawn `size` text-heights tall, centred
+    function strokeSpec(paths, size, vb, stroke) {
+        vb = vb && vb[2] > 0 && vb[3] > 0 ? vb : [0, 0, 24, 24];
+        var u = size / Math.max(vb[2], vb[3]), cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2, sp = [0, 0xFFFFFF, size * (stroke || 1 / 12)];
+        paths.forEach(function (d) {
+            svgPolys(d).forEach(function (pl) {
+                for (var k = 0; k < pl.length; k += 2) sp.push(k ? 1 : 0, +((pl[k] - cx) * u).toFixed(3), +((pl[k + 1] - cy) * u).toFixed(3));
+            });
+        });
+        return sp;
+    }
+    // fill spec: a label in the art's font, centred, as tall as the text it replaces or narrowed to `max` text heights
+    // (null when a letter is missing)
+    function textSpec(s, max) {
+        var w = 0, sp = [1, 0xFFFFFF, 0];
+        for (var k = 0; k < s.length; k++) { if (!FONT[s[k]]) return null; w += FONT[s[k]][0]; }
+        var x0 = -w / 2, z = Math.min(1, (max || 9) / w);
+        for (k = 0; k < s.length; k++) {
+            var g = FONT[s[k]], d = g[1];
+            for (var j = 0; j < d.length; j += 3) sp.push(d[j], +((x0 + d[j + 1]) * z).toFixed(3), +((d[j + 2] + 0.5) * z).toFixed(3));
+            x0 += g[0];
+        }
+        return sp;
+    }
+    function json(f, code) {
+        if (!bridge || typeof bridge[f] !== 'function') return null;
+        try { return JSON.parse(bridge[f](code) || 'null'); } catch (e) { return null; }
+    }
+    var ICON_SIZE = 1.3;   // icons a bit taller than the letters, like the on-screen gamepad shows them
+    // what to draw for a key: null = the original art
+    function keySpec(code) {
+        var ICON = Math.min(ICON_SIZE, KEYMAX[code] || ICON_SIZE);   // the icon fits its place too
+        if (opts.instructions === false) return null;
+        var g = json('keyGlyph', code);
+        if (g && g.kind) {
+            // app 0.17.3: {kind: 'icon', size, stroke, path} (one path, absolute M/L in a size x size box)
+            var paths = g.paths || (g.path ? [g.path] : null);
+            if (g.kind === 'icon' && paths && paths.length) {
+                var vb = g.viewBox ? String(g.viewBox).split(/[\s,]+/).map(Number) : [0, 0, +g.size || 24, +g.size || 24];
+                return strokeSpec(paths, ICON, vb, g.stroke ? +g.stroke / Math.max(vb[2], vb[3]) : 0);
+            }
+            if (g.kind === 'text' && g.text) return label(String(g.text).toUpperCase(), KEYMAX[code]);
+        }
+        return null;   // 'original' (keyboard, or no button sends the key), or an app without keyGlyph
+    }
+    function label(s, max) { return textSpec(s, max) || textSpec(s.replace(/[^A-Z0-9]/g, ''), max) || null; }
+    var lastKeys = '';
+    function keys(force) {
+        if (P.scene === 'game' || P.scene === 'boot') return;
+        var specs = [];
+        for (var code in KEYTEXT) specs.push(KEYTEXT[code], keySpec(code));
+        var sig = JSON.stringify(specs) + P.scene;
+        if (!force && sig === lastKeys) return;
+        lastKeys = sig;
+        call('mwKeys', specs);
+    }
+    // the art of a screen comes in with its animation: draw again as it appears
+    function keysSoon() { lastKeys = ''; [0, 150, 500, 1200, 2500].forEach(function (t) { setTimeout(function () { keys(true); }, t); }); }
+    window.addEventListener('miniweb:keymap', function () { keys(true); });
+
+    // ------------------------------------------------------------------ title: the level line takes taps (touch, mouse)
+    // arrows beside "LEVEL n" (in the text's colour and glow) with touch and mouse: a tap on the left one picks the level
+    // below, anywhere else on the line the one above. With a gamepad up/down pick it and no arrows are drawn (left/right
+    // move between the buttons), but the line still takes a finger (a handheld's built-in gamepad keeps it in gamepad mode).
+    var ARROWS = [0, -0.45, -0.42, 1, -1.05, 0, 1, -0.45, 0.42, 1, -0.45, -0.42, 2, 0.45, -0.42, 3, 1.05, 0, 3, 0.45, 0.42, 3, 0.45, -0.42];
+    var levelBox = null;   // the line's bounds on the stage while it takes taps
+    function pointer() { return input !== 'gamepad'; }   // touch and keyboard/mouse
+    function levelArrows(show, arrows) {
+        var r = call('mwArrows', show && arrows ? ARROWS : null);
+        levelBox = show && r && r.length === 4 && r[2] > 0 ? r : null;
+    }
+    function onLevel(e) {
+        if (!levelBox || P.scene !== 'title') return 0;
+        var x = (e.clientX - P.ox) / P.s, y = (e.clientY - P.oy) / P.s, b = levelBox, m = b[3] * 0.6;
+        if (x < b[0] - m || x > b[0] + b[2] + m || y < b[1] - m || y > b[1] + b[3] + m) return 0;
+        return x < b[0] + b[3] * 1.2 ? -1 : 1;
+    }
+    var levelPtr = {};
+    window.addEventListener('pointerdown', function (e) {
+        var dir = onLevel(e);
+        if (!dir) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        levelPtr[e.pointerId] = 1;
+        var top = saved();
+        P.start = dir > 0 ? (P.start % top) + 1 : ((P.start + top - 2) % top) + 1;
+        levelText();
+    }, {capture: true, passive: false});
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(function (t) {
+        window.addEventListener(t, function (e) {
+            if (!levelPtr[e.pointerId]) return;
+            e.stopImmediatePropagation(); e.preventDefault();
+            if (t !== 'pointermove') delete levelPtr[e.pointerId];
+        }, {capture: true, passive: false});
+    });
 
     // ------------------------------------------------------------------ touch: every finger reaches the game
     // a touch in landscape hides the highlight until the next gamepad action
@@ -310,7 +492,7 @@
         }
         tellScene();
         if (hl()) light(); else unlight();
-        layout(); hud(); levelText();
+        layout(); hud(); levelText(); keysSoon();
         if (P.invul) call('mwInvul', true);   // the cheat follows the pause menu, not the state
     });
 
