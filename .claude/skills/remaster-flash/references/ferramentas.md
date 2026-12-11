@@ -21,6 +21,7 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 | `hang.py` | `hang.py in.swf out.swf spec.json` | edita a lista de exibição para telas responsivas (ver "hang.json") |
 | `grow.py` | `grow.py in.swf out.swf <shape>:x0,y0,x1,y1 ...` | aumenta a geometria de formas de fundo para uma caixa maior sem escalar os preenchimentos: os pontos do padrão continuam do mesmo tamanho e uma faixa diagonal continua com a mesma inclinação. Só arestas retas, DefineShape 1 a 3, com estilos novos no meio |
 | `keysprite.py` | específico do Fight-O-Sphere | troca a tecla de espaço desenhada por uma tecla quadrada com a letra do botão. Modelo para trocar ícones de teclado por botões do controle |
+| `textswap.py` | `textswap.py in.swf out.swf <id do texto>=<texto novo> ...` | troca a string de um texto estático (DefineText) mantendo a fonte embutida. Mais limpo que `keysprite.py` quando a tecla desenhada é texto (Righteous Quest: "SPACE"→"A", "Z"→"X"). Só uma linha e um estilo; para se faltar um glifo na fonte |
 | `swfdiff.py` | `swfdiff.py original.swf modificado.swf saida.swfpatch` | gera o patch por tags que o app aplica ao servir o jogo (o arquivo do jogo nunca muda). O patch guarda o SHA-1 do original: só aplica sobre exatamente aquele arquivo |
 
 ## Pacote do jogo no app: `assets/patches/<id do Flashpoint>/`
@@ -84,13 +85,13 @@ Lista de ganchos; `class` é regex sobre o nome completo da classe, `method` é 
 - Evento para a página: `{"class": "\\.GameEngine$", "method": "show\\w+|launchLevel", "event": "{m}", "args": ["$1", "campo"]}`. Chama `ExternalInterface.call("__mwEvent", evento, args...)`. `{m}` = método, `{c}` = classe; `$1` = 1º argumento do método, nome simples = propriedade de `this`.
 - Callbacks (JS chama o jogo): `{"class": ..., "method": "showTC", "callbacks": {"mwWin": "onCheatWin"}}` registra `ExternalInterface.addCallback` para métodos da própria classe (privados também).
 - Código: `{"class": ..., "method": ..., "code": [...], "locals": 10, "patch": "responsive", "note": "..."}`. Mini assembler AVM2:
-  - sem operando: `getlocal0`, `getlocal1`, `dup`, `pop`, `swap`, `add`, `subtract`, `multiply`, `divide`, `negate`, `not`, `pushtrue`, `pushfalse`, `pushnull`, `convert_d`, `convert_s`, `istypelate`, `greaterthan`, `greaterequals`, `lessthan`, `returnvalue`, `returnvoid`, `oplabel`;
+  - sem operando: `getlocal0`, `getlocal1`, `dup`, `pop`, `swap`, `add`, `subtract`, `multiply`, `divide`, `negate`, `not`, `pushtrue`, `pushfalse`, `pushnull`, `convert_d`, `convert_s`, `istypelate`, `greaterthan`, `greaterequals`, `lessthan`, `lessequals`, `equals`, `strictequals`, `bitand`, `bitor`, `urshift`, `coerce_a`, `returnvalue`, `returnvoid`, `oplabel`, `getlocal2`, `getlocal3`, `pushundefined`;
   - nome: `["getproperty", "x"]`, `["setproperty", "x"]`, `["getlex", "flash.display::Stage"]`, `["findpropstrict", ...]`;
   - nome + nº de argumentos: `["callproperty", "f", 1]`, `["callpropvoid", "f", 0]`, `["constructprop", "flash.events::Event", 1]`;
-  - valores: `["pushbyte", -2]`, `["pushshort", 400]`, `["pushstring", "noScale"]`, `["newarray", 0]`, `["getlocal", 4]`, `["setlocal", 4]`;
-  - desvios: `["iffalse", "L"]`, `iftrue`, `jump`, `iflt`, `ifgt`, `ifne`, e o alvo `["label", "L"]`.
+  - valores: `["pushbyte", -2]`, `["pushshort", 400]`, `["pushstring", "noScale"]`, `["newarray", 0]`, `["newobject", n]` (n pares nome/valor da pilha), `["getlocal", 4]`, `["setlocal", 4]`;
+  - desvios: `["iffalse", "L"]`, `iftrue`, `jump`, `iflt`, `ifgt`, `ifne`, `ifeq`, `ifge`, `ifle`, `ifstricteq`, `ifstrictne`, e o alvo `["label", "L"]`.
   - funções novas: `"functions": {"hover": {"params": 3, "locals": 4, "code": [...]}}` no gancho e `["newfunction", "hover"]` no `code` (cria a função, que guarda o escopo do método). Uso típico: `ExternalInterface.addCallback("mwHover", função)`, para o JS chamar código que o jogo não tem. Dentro dela: `getlocal1..3` = argumentos, `pushundefined`. Exemplo: Fight-O-Sphere, `mwHover` em `GameEngine.showTC`.
-  - `"@nome"` = membro da própria classe pelo multiname do traço (obrigatório para slots privados/protegidos, ex.: `@assetId`, `@stage`).
+  - `"@nome"` = membro da própria classe pelo multiname do traço (obrigatório para slots privados/protegidos, ex.: `@assetId`, `@stage`). `"@pkg.Classe/membro"` = membro de **outra** classe pelo multiname do traço (protegidos também).
   - O código entra depois de `getlocal0; pushscope`. Termine sem deixar nada na pilha (ou com `returnvoid` se for substituir o método).
 - O campo `patch` só documenta a qual opção o gancho pertence; o arquivo inteiro vira um `.swfpatch`.
 

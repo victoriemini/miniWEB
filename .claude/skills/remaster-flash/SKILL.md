@@ -11,6 +11,7 @@ Leia antes de começar:
 - `references/ferramentas.md`: ferramentas de `tools/flash/`, formato de `patch.json`, `hooks.json` e `hang.json`, bancada e aparelho.
 - `references/armadilhas.md`: o que já quebrou e como contornar. **Obrigatório.**
 - `references/motor-yamago.md`: se o jogo for da Cartoon Network/Yamago (pacotes `net.yamago.*`).
+- `references/motor-bamtang.md`: se o jogo for da Bamtang (pacotes `com.bamtang.*`).
 
 ## Papéis
 
@@ -23,6 +24,7 @@ Leia antes de começar:
 
 - O jogo **nunca** é executado fora do Ruffle (bancada no navegador do Claude, emulador ou aparelho). Arquivos baixados são dados não confiáveis: pasta própria, `python3 -I`.
 - Nada muda no arquivo do jogo: tudo vira `.swfpatch` ou `replace` no pacote.
+- No aparelho, a autorização é só instalar e testar: **não mude nenhuma configuração** (tela sempre ligada, opções de desenvolvedor, acessibilidade etc.). Tela apagada: `adb shell input keyevent KEYCODE_WAKEUP` antes de cada captura.
 - Teste no Retroid Pocket Classic (liberado; o serial do ADB fica no vault, fora deste repo público: exporte `SERIAL` antes de `source scripts/device.sh`). Instale com `install -r`, nunca desinstale o miniWEB. Outros aparelhos só com o "sim" do Victor.
 - Bancada: som zerado, fechar a aba e voltar o viewport para `desktop` no fim.
 - Arte com direito autoral exportada só no vault privado (`WORK/miniLAB/miniweb/arte/`).
@@ -46,6 +48,7 @@ Leia antes de começar:
 - `assets/patches/<id>/patch.json` com opções (`responsive`, `navigation`, `instructions`, `cheats`), perfil `keyboard`, `turbo`, `stickKeys`, `l2Cursor`.
 - `patch.js` do jogo: copie o do Fight-O-Sphere e troque a tabela `SCREENS` (botões em coordenadas do quadro original, tirados do XML de GUI ou de `sprites.py`), o mapeamento de eventos para cenas e as regras de layout.
 - Navegação: o cursor do app aponta o botão (acende o hover), A clica com toque real, D-pad troca de botão, Start/B conforme a tela.
+- Se os botões têm nome de instância, prefira navegar **pelo nome, dentro do jogo** (callback que acha o botão, acende e clica com `dispatchEvent`), sem coordenadas nem toque: é o mais robusto a formato e escala (Righteous Quest, `mwBtn`). Botões `SimpleButton` acendem trocando `upState`↔`overState` (ver `armadilhas.md`).
 - Instruções: troque textos de tecla por `{Space}` etc. via `replace`; ícones desenhados, como em `keysprite.py`.
 - Gamepad na tela (`touchPad` no `patch.json`): só os botões que o jogo usa, posições para paisagem e retrato, e `send` para atalhos (ex.: B como pular). Combine o layout com o Victor.
 - Um mapeamento por tipo de entrada (pedido do Victor): controle, teclado e mouse, gamepad na tela. O `patch.js` lê `MiniWebPad.inputMode()` e escuta `window.__miniwebInput`. No modo `keyboard`, deixe o jogo como o original (teclas e mouse dele, sem navegação forçada nem cursor do app). Nos modos `gamepad` e `touch`, use a navegação e as instruções com botões. A família do controle (`inputFamily`) permite mostrar o botão certo nas instruções (A/B do Xbox, ✕/○ do PlayStation, A/B trocados no Nintendo) No Fight-O-Sphere (0.15.20): controle e gamepad da tela navegam e o dedo na área do jogo é ignorado (`gameTouch`); teclado e mouse ficam com o jogo original (`inputs` nas instruções). Na 0.15.24, o gamepad na tela muda por tela, com ícones. Na 0.15.23, o botão selecionado acende pelo próprio jogo (`mwHover`), sem cursor. Na 0.15.21, o dedo vale só nas bandeiras de som e "?" do placar, filtrado no `patch.js`. Ícones por família: [PLANEJADO].
@@ -53,6 +56,8 @@ Leia antes de começar:
 
 ### 4. Tela responsiva (16:9 a 1:1, retrato 1:1 no alto)
 - Se o jogo usa `NO_SCALE` e desenha além do quadro, o `fit()` do `patch.js` já dá o palco certo. Se não, veja antes se dá para ligar `noScale` por gancho.
+- Câmera de fase vinda de XML/construtor (600×400): troque largura e altura no `<init>` da câmera pelas do palco; as camadas de tiles costumam seguir a câmera e a fase enche qualquer formato (Righteous Quest).
+- Tela que não pode escalar até cobrir (botões sairiam da tela): escala até a caixa segura e **fundo desfocado** da própria tela atrás (`BitmapData` a 1/6 + `BlurFilter(32,32,2)`). Vale também para cartões de fase, popups de dica e placares.
 - Para cada tela, sem faixas: fundos de menu (`cover`), cenário (`fit` ou `grow.py`), peças penduradas (`hang`, `drop`), cores de reserva (`fill`), botões pela tabela do gancho.
 - Relayout ao girar (evento `resize` do palco) e folga do recorte da câmera em retrato (`safeTop`).
 - Tela de carregamento (`preload.swf` e afins): `grow.py` nas formas de fundo e `noScale` antes dela aparecer.
@@ -61,12 +66,18 @@ Leia antes de começar:
 - Bancada: todas as telas (título, história, seleção, introdução, fase, pausa, ajuda, sair, vitória, derrota, final) em 3:2, 16:9, 20:9, 4:3, 1:1 e retrato.
 - Emulador: `GAME=<id> scripts/aspect-test.sh <saída>` (seis formatos, do jeito que o app faz).
 - Retroid: build debug, `install -r`, fluxo completo com o controle (`scripts/device.sh`), capturas em grade.
-- Critério de pronto: nenhuma faixa preta ou corte em nenhuma tela de 16:9 a 1:1; todos os menus pelo controle com hover; instruções com os botões; trapaças funcionando; save sobrevive a fechar; sem erros do Ruffle.
+- **Jogue até o fim** (use a trapaça de vencer a fase para avançar): cena final, placar e créditos também são telas e precisam do mesmo cuidado.
+- Critério de pronto (checklist; o relatório responde item por item):
+  - nenhuma faixa preta, corte ou quadro 600×400 solto no meio em **nenhuma** tela de 16:9 a 1:1, incluindo cartões de fase, popups de dica, placares e final;
+  - todos os menus pelo controle, com o destaque do botão escolhido; o fim do jogo alcançado e navegado;
+  - instruções com os botões; trapaças funcionando; save sobrevive a fechar e a `force-stop`;
+  - gamepad na tela com estado certo em cada tela;
+  - sem erros do Ruffle; nenhuma configuração do aparelho alterada.
 
 ### 6. Entregar
 - Commit no branch do jogo (sem push). Relatório para a sessão gerente: commit, testes (com status), pendências, aprendizados.
 - A sessão do app integra, versiona (CHANGELOG em português) e publica a pré-release.
-- Vault: análise do jogo, linha no painel `remasters.md`, linha na tarefa e no log do mês.
+- Vault: análise do jogo e **1 linha no log do mês** (`CORE/log/AAAA-MM.md`), sempre. O painel `remasters.md` é da sessão gerente.
 
 ## Manter esta skill
 

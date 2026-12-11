@@ -10,6 +10,8 @@ Cada linha custou pelo menos uma build. Leia antes de começar e acrescente as n
 - **Gancho cedo demais**: antes de inventar um gancho, trace a ordem real com ganchos de evento temporários (`"event": "pre.{c}.{m}"`) num SWF só da bancada e leia `__mw.events`. (0.15.15)
 - **Reposicionar é idempotente só se partir dos valores originais**: guarde-os no nome (`mwHang_<y>_<drop>`, `mwFit_<x>_<y>`) ou numa tabela, nunca leia a posição atual. Assim o relayout ao girar pode repetir sem acumular. (0.15.13)
 
+- **Membro protegido de outra classe**: o nome público falha em silêncio (o callback devolve `null`). Use `"@pkg.Classe/membro"` no `patch.py`. (Righteous Quest)
+
 ## Formas e lista de exibição
 
 - **Arestas de forma SWF têm até 17 bits** de deslocamento: retângulos de milhares de px estouram e o Ruffle descarta a forma sem erro. Divida arestas longas. (0.15.7)
@@ -31,8 +33,17 @@ Cada linha custou pelo menos uma build. Leia antes de começar e acrescente as n
 - **Caixas dos botões no `patch.js` do Fight-O-Sphere**: `B(x, y, w, h)` usa o **centro** do botão, não o canto. Um ponto calculado como canto + metade cai fora do botão. (0.15.23)
 - **Coordenadas do palco**: com `NO_SCALE` e o palco maior que o quadro, as coordenadas globais do Flash continuam as do quadro 600x400 (o quadro fica centrado). Não some `(W − 600)/2`. (0.15.23)
 
+- **Hover em `SimpleButton`**: não há `ROLL_OVER` útil; troque `upState`↔`overState` e marque o botão (ex.: `tabIndex = 7777`) para não trocar duas vezes. A animação de entrada da tela pode desfazer o destaque: reaplique quando ela terminar. (Righteous Quest)
+- **Destaque aplicado antes do primeiro quadro do botão se perde** (o Ruffle refaz os estados): avise "ready" no primeiro tick da tela (gancho no `update` do gerenciador de telas) e só então acenda. Timers não são confiáveis. (Righteous Quest)
+- **Trapaça de vencer deve chamar a vitória do próprio jogo** (ex.: `playerWin`), senão pula o placar; tenha também "Perder a fase" para testar o placar de derrota. (Righteous Quest)
+- **Popup com fase transparente e fase opaca** (cartão de fase): só ponha o fundo desfocado quando ele estiver opaco (leia o alfa de um ponto da borda) e redesenhe enquanto ele anima. (Righteous Quest)
+- **Bitmap ampliado sai em blocos no Ruffle** mesmo com `smoothing`: para fundo de reserva, use `BlurFilter`. (Righteous Quest)
+- **Fonte embutida só tem os glifos usados**: antes de escrever texto novo com ela, confira os glifos (no Righteous Quest, só maiúsculas e números; nada de setas). (Righteous Quest)
+- **Retroid com a tela apagada dá capturas pretas**: `input keyevent KEYCODE_WAKEUP` antes; não mude a configuração de tela. `install -r` fecha o app: não instale no meio de um fluxo. (Righteous Quest)
+
 ## Bancada
 
+- **Zip com várias cópias do jogo**: o `mkbench.sh` pode escolher a raiz errada. Monte a bancada da pasta para onde a `url` do catálogo aponta (é a que o app abre). (Righteous Quest)
 - Painel do navegador oculto = página congelada. Mostre o painel antes de testar.
 - Cache: mude `r=` na URL a cada carga; confira em `read_network_requests` se o SWF novo foi servido.
 - Chamadas de JavaScript param em ~45 s.
