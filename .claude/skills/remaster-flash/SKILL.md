@@ -88,6 +88,7 @@ Leia antes de começar:
 
 ### 6. Entregar
 - Commit no branch do jogo (sem push). Relatório para a sessão gerente: commit, testes (com status), pendências, aprendizados.
+- Capa (0.20.0): quando o remaster ganhar logo e hero no miniWEB-art, a sessão do app acrescenta `"art": ["logo", "hero"]` na ficha do jogo no miniWEB-db. Exportar a arte segue a regra de direito autoral acima.
 - A sessão do app integra, versiona (CHANGELOG em português) e publica a pré-release.
 - Vault: análise do jogo e **1 linha no log do mês** (`CORE/log/AAAA-MM.md`), sempre. O painel `remasters.md` é da sessão gerente.
 
