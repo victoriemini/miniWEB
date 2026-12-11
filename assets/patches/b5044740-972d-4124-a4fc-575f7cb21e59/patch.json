@@ -235,6 +235,15 @@
         "pt": "Vencer a fase",
         "en": "Win the level"
       }
+    },
+    {
+      "type": "action",
+      "call": "mwLose",
+      "scene": "game",
+      "label": {
+        "pt": "Perder a fase",
+        "en": "Lose the level"
+      }
     }
   ]
 }

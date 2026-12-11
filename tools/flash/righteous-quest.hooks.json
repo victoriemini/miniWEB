@@ -461,9 +461,158 @@
     ]
    },
    "layout": {
-    "params": 11,
-    "locals": 17,
+    "params": 13,
+    "locals": 19,
     "code": [
+     "pushnull",
+     [
+      "setlocal",
+      17
+     ],
+     [
+      "getlocal",
+      12
+     ],
+     [
+      "iffalse",
+      "SCREEN"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game.gui::GuiHud"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "iffalse",
+      "CUR"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game.gui::GuiHud"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "getproperty",
+      "popup"
+     ],
+     [
+      "iffalse",
+      "CUR"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game.gui::GuiHud"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "getproperty",
+      "popup"
+     ],
+     [
+      "getproperty",
+      "clip"
+     ],
+     [
+      "setlocal",
+      17
+     ],
+     [
+      "jump",
+      "HAVE"
+     ],
+     [
+      "label",
+      "CUR"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game::Global"
+     ],
+     [
+      "getproperty",
+      "guiManager"
+     ],
+     [
+      "iffalse",
+      "END"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game::Global"
+     ],
+     [
+      "getproperty",
+      "guiManager"
+     ],
+     [
+      "getproperty",
+      "currentScreen"
+     ],
+     [
+      "iffalse",
+      "END"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game::Global"
+     ],
+     [
+      "getproperty",
+      "guiManager"
+     ],
+     [
+      "getproperty",
+      "currentScreen"
+     ],
+     [
+      "getproperty",
+      "popup"
+     ],
+     [
+      "iffalse",
+      "END"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game::Global"
+     ],
+     [
+      "getproperty",
+      "guiManager"
+     ],
+     [
+      "getproperty",
+      "currentScreen"
+     ],
+     [
+      "getproperty",
+      "popup"
+     ],
+     [
+      "getproperty",
+      "clip"
+     ],
+     [
+      "setlocal",
+      17
+     ],
+     [
+      "jump",
+      "HAVE"
+     ],
+     [
+      "label",
+      "SCREEN"
+     ],
      [
       "getlex",
       "com.bamtang.game::Global"
@@ -510,11 +659,23 @@
      ],
      [
       "setlocal",
-      15
+      17
+     ],
+     [
+      "label",
+      "HAVE"
      ],
      [
       "getlocal",
-      15
+      17
+     ],
+     [
+      "iffalse",
+      "END"
+     ],
+     [
+      "getlocal",
+      17
      ],
      [
       "pushstring",
@@ -527,11 +688,11 @@
      ],
      [
       "setlocal",
-      16
+      18
      ],
      [
       "getlocal",
-      16
+      18
      ],
      [
       "iffalse",
@@ -539,11 +700,11 @@
      ],
      [
       "getlocal",
-      15
+      17
      ],
      [
       "getlocal",
-      16
+      18
      ],
      [
       "callpropvoid",
@@ -556,7 +717,7 @@
      ],
      [
       "getlocal",
-      15
+      17
      ],
      "getlocal1",
      [
@@ -565,7 +726,7 @@
      ],
      [
       "getlocal",
-      15
+      17
      ],
      "getlocal1",
      [
@@ -574,7 +735,7 @@
      ],
      [
       "getlocal",
-      15
+      17
      ],
      "getlocal2",
      [
@@ -583,7 +744,7 @@
      ],
      [
       "getlocal",
-      15
+      17
      ],
      "getlocal3",
      [
@@ -614,15 +775,19 @@
       "getlocal",
       5
      ],
-     "pushfalse",
+     "pushtrue",
+     [
+      "pushbyte",
+      0
+     ],
      [
       "constructprop",
       "flash.display::BitmapData",
-      3
+      4
      ],
      [
       "setlocal",
-      12
+      14
      ],
      [
       "findpropstrict",
@@ -659,19 +824,19 @@
      ],
      [
       "setlocal",
-      13
-     ],
-     [
-      "getlocal",
-      12
-     ],
-     [
-      "getlocal",
       15
      ],
      [
       "getlocal",
-      13
+      14
+     ],
+     [
+      "getlocal",
+      17
+     ],
+     [
+      "getlocal",
+      15
      ],
      [
       "callpropvoid",
@@ -679,12 +844,82 @@
       2
      ],
      [
+      "getlocal",
+      13
+     ],
+     [
+      "iffalse",
+      "ADD"
+     ],
+     [
+      "getlocal",
+      14
+     ],
+     [
+      "getlocal",
+      7
+     ],
+     [
+      "pushshort",
+      300
+     ],
+     [
+      "getlocal",
+      6
+     ],
+     "multiply",
+     "add",
+     [
+      "getlocal",
+      8
+     ],
+     [
+      "pushbyte",
+      6
+     ],
+     [
+      "getlocal",
+      6
+     ],
+     "multiply",
+     "add",
+     [
+      "callproperty",
+      "getPixel32",
+      2
+     ],
+     [
+      "pushbyte",
+      24
+     ],
+     "urshift",
+     [
+      "setlocal",
+      18
+     ],
+     [
+      "getlocal",
+      18
+     ],
+     [
+      "pushshort",
+      250
+     ],
+     [
+      "iflt",
+      "CLEAR"
+     ],
+     [
+      "label",
+      "ADD"
+     ],
+     [
       "findpropstrict",
       "flash.display::Bitmap"
      ],
      [
       "getlocal",
-      12
+      14
      ],
      [
       "pushstring",
@@ -698,11 +933,11 @@
      ],
      [
       "setlocal",
-      14
+      16
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "pushstring",
@@ -714,7 +949,7 @@
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "getlocal",
@@ -726,7 +961,7 @@
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "getlocal",
@@ -738,7 +973,7 @@
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "getlocal",
@@ -750,7 +985,7 @@
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "getlocal",
@@ -762,7 +997,7 @@
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "findpropstrict",
@@ -795,11 +1030,11 @@
      ],
      [
       "getlocal",
-      15
+      17
      ],
      [
       "getlocal",
-      14
+      16
      ],
      [
       "pushbyte",
@@ -815,12 +1050,21 @@
       "END"
      ],
      "pushtrue",
+     "returnvalue",
+     [
+      "label",
+      "CLEAR"
+     ],
+     [
+      "getlocal",
+      18
+     ],
      "returnvalue"
     ]
    },
    "hud": {
     "params": 2,
-    "locals": 6,
+    "locals": 7,
     "code": [
      [
       "getlex",
@@ -849,6 +1093,51 @@
      [
       "setlocal",
       3
+     ],
+     "pushnull",
+     [
+      "setlocal",
+      6
+     ],
+     [
+      "getlex",
+      "com.bamtang.game.gui::GuiHud"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "getproperty",
+      "popup"
+     ],
+     [
+      "iffalse",
+      "NOPOP"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game.gui::GuiHud"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "getproperty",
+      "popup"
+     ],
+     [
+      "getproperty",
+      "clip"
+     ],
+     [
+      "setlocal",
+      6
+     ],
+     [
+      "label",
+      "NOPOP"
      ],
      [
       "pushbyte",
@@ -883,6 +1172,18 @@
      [
       "setlocal",
       5
+     ],
+     [
+      "getlocal",
+      5
+     ],
+     [
+      "getlocal",
+      6
+     ],
+     [
+      "ifstricteq",
+      "NEXT"
      ],
      [
       "getlocal",
@@ -1353,6 +1654,43 @@
     "code": [
      [
       "getlex",
+      "com.bamtang.game.platformGame::DemoPlayer"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "iffalse",
+      "END"
+     ],
+     [
+      "getlex",
+      "com.bamtang.game.platformGame::DemoPlayer"
+     ],
+     [
+      "getproperty",
+      "instance"
+     ],
+     [
+      "callpropvoid",
+      "playerWin",
+      0
+     ],
+     [
+      "label",
+      "END"
+     ],
+     "pushtrue",
+     "returnvalue"
+    ]
+   },
+   "lose": {
+    "params": 0,
+    "locals": 1,
+    "code": [
+     [
+      "getlex",
       "com.bamtang.game.platformGame::DemoGame"
      ],
      [
@@ -1371,7 +1709,7 @@
       "getproperty",
       "instance"
      ],
-     "pushtrue",
+     "pushfalse",
      [
       "callpropvoid",
       "onGameEnd",
@@ -1566,6 +1904,23 @@
    ],
    [
     "pushstring",
+    "mwLose"
+   ],
+   [
+    "newfunction",
+    "lose"
+   ],
+   [
+    "callpropvoid",
+    "addCallback",
+    2
+   ],
+   [
+    "getlex",
+    "flash.external::ExternalInterface"
+   ],
+   [
+    "pushstring",
     "mwInvul"
    ],
    [
@@ -1710,6 +2065,93 @@
   "event": "screen",
   "args": [
    "$1"
+  ]
+ },
+ {
+  "class": "swit\\.core\\.ScreenManager$",
+  "method": "update",
+  "locals": 3,
+  "note": "once per screen, on its first tick (its buttons are built by then): the page lights the selected button",
+  "code": [
+   "getlocal0",
+   [
+    "getproperty",
+    "currentScreen"
+   ],
+   [
+    "iffalse",
+    "END"
+   ],
+   "getlocal0",
+   [
+    "getproperty",
+    "currentScreen"
+   ],
+   [
+    "getproperty",
+    "clip"
+   ],
+   [
+    "setlocal",
+    2
+   ],
+   [
+    "getlocal",
+    2
+   ],
+   [
+    "iffalse",
+    "END"
+   ],
+   [
+    "getlocal",
+    2
+   ],
+   [
+    "getproperty",
+    "tabIndex"
+   ],
+   [
+    "pushshort",
+    7778
+   ],
+   [
+    "ifeq",
+    "END"
+   ],
+   [
+    "getlocal",
+    2
+   ],
+   [
+    "pushshort",
+    7778
+   ],
+   [
+    "setproperty",
+    "tabIndex"
+   ],
+   [
+    "getlex",
+    "flash.external::ExternalInterface"
+   ],
+   [
+    "pushstring",
+    "__mwEvent"
+   ],
+   [
+    "pushstring",
+    "ready"
+   ],
+   [
+    "callpropvoid",
+    "call",
+    2
+   ],
+   [
+    "label",
+    "END"
+   ]
   ]
  },
  {

@@ -17,7 +17,7 @@
  * - touch: with the gamepad (built-in, external or on-screen) a finger on the game does nothing, except on the HUD's
  *   "?" (pause with instructions) and sound flags.
  * Options (window.__mwPatchOpts): {responsive, navigation, instructions, cheats} from the game settings.
- * Cheats: window.__mwCheat(name, arg) -> mwInvul (toggle), mwJake (the game's own "JAKE" code), mwLife, mwWin.
+ * Cheats: window.__mwCheat(name, arg) -> mwInvul (toggle), mwJake (the game's own "JAKE" code), mwLife, mwWin (the game's own win: scorecard), mwLose.
  */
 (function () {
     'use strict';
@@ -74,25 +74,40 @@
     function toPage(x, y) { return [P.ox + ((P.W - 600) / 2 + x) * P.s, P.oy + ((P.H - 400) / 2 + y) * P.s]; }
 
     // ------------------------------------------------------------------ menu layout (mwLayout)
-    // safe box per screen (frame coordinates): what must stay on screen when the art is scaled up to cover the stage
-    var SAFE = {title: [118, 0, 492, 392], help1: [38, 2, 562, 392], help2: [38, 2, 562, 392]};
+    // safe box per screen (frame coordinates): what must stay on screen when the art is scaled up to cover the stage.
+    // pop: the clip is the popup in front (mwLayout target 1); back: 'full' blurred backdrop where the art does not
+    // reach, 'opaque' only while the popup is full-frame art (the level's title card: balloons over the level, then a
+    // full card; redrawn while it plays), 'none' (popups over the level, story pages drawn on black).
+    var SAFE = {
+        title: {box: [118, 0, 492, 392], back: 'full'},
+        help1: {box: [38, 2, 562, 392], back: 'full'},
+        help2: {box: [38, 2, 562, 392], back: 'full'},
+        story: {box: null, back: 'none'},
+        intro: {box: [40, 20, 560, 380], back: 'opaque', pop: 1},
+        popup: {box: [92, 30, 508, 388], back: 'none', pop: 1},
+        score: {box: [80, 0, 520, 392], back: 'none', pop: 1},
+        pausehelp: {box: [38, 2, 562, 392], back: 'none', pop: 1}
+    };
     function layout() {
-        var box = SAFE[P.scene];
-        if (!box && P.scene !== 'story') return;
+        var L = SAFE[P.scene];
+        if (!L) return;
+        var box = L.box, pop = L.pop ? 1 : 0;
         var W = P.W, H = P.H, cover = Math.max(W / 600, H / 400), s = 1;
         if (box) s = Math.max(1, Math.min(cover, (W / 2) / Math.max(300 - box[0], box[2] - 300), (H / 2) / Math.max(200 - box[1], box[3] - 200)));
         var x = 300 - 300 * s, y = 200 - 200 * s;
-        var back = box && s < cover - 0.001;   // the story pages are drawn on black: no backdrop there
-        if (!back) { call('mwLayout', s, x, y, 0, 0, 0, 0, 0, 0, 0, 0); return; }
+        var back = L.back !== 'none' && s < cover - 0.001;
+        if (!back) { call('mwLayout', s, x, y, 0, 0, 0, 0, 0, 0, 0, 0, pop, false); return; }
         var k = 6, bw = Math.ceil(W / k), bh = Math.ceil(H / k), ba = cover / k;
         var btx = (W - 600 * cover) / 2 / k, bty = (H - 400 * cover) / 2 / k;
         var X0 = -(W - 600) / 2, Y0 = -(H - 400) / 2;
-        call('mwLayout', s, x, y, bw, bh, ba, btx, bty, (X0 - x) / s, (Y0 - y) / s, k / s);
+        call('mwLayout', s, x, y, bw, bh, ba, btx, bty, (X0 - x) / s, (Y0 - y) / s, k / s, pop, L.back === 'opaque');
     }
+    // the title card changes from balloons to a full card while it plays: its backdrop follows
+    setInterval(function () { if (P.scene === 'intro' && SAFE.intro.back === 'opaque') layout(); }, 200);
     // the HUD's pieces to the corners of the stage (mwHud moves them by the change of the margins)
     var hudAt = [0, 0];
     function hud() {
-        if (P.scene !== 'game' && P.scene !== 'popup' && P.scene !== 'intro' && P.scene !== 'pausehelp') return;
+        if (P.scene !== 'game' && !POPUP[P.scene]) return;
         var dx = opts.responsive === false ? 0 : (P.W - 600) / 2, dy = opts.responsive === false ? 0 : (P.H - 400) / 2;
         if (dx === hudAt[0] && dy === hudAt[1]) return;
         if (call('mwHud', dx - hudAt[0], dy - hudAt[1])) hudAt = [dx, dy];
@@ -105,11 +120,12 @@
         help2: {buttons: ['btnToPlay']},
         story: {buttons: ['btnNext']},
         popup: {buttons: ['btnBack']},
+        score: {buttons: ['btnBack']},   // the level's scorecard (won, lost, game won): CONTINUE
         pausehelp: {buttons: ['btnToNext', 'btnToPlay']},   // the "?" of the HUD: instructions as popups (page 1, then 2)
         intro: {buttons: []}   // the level's title card: it closes by itself
     };
     // the on-screen gamepad follows the screen (touchPad.states in patch.json)
-    var PAD = {title: 'title', help1: 'a', help2: 'a', story: 'a', popup: 'a', pausehelp: 'a', intro: 'none', game: 'game'};
+    var PAD = {title: 'title', help1: 'a', help2: 'a', story: 'a', popup: 'a', pausehelp: 'a', score: 'a', intro: 'none', game: 'game'};
     function tellScene() {
         var sc = SCREENS[P.scene];
         if (bridge && bridge.scene) { try { bridge.scene(P.scene, !!sc && nav()); } catch (e) { } }
@@ -123,11 +139,10 @@
         P.sel = 0;
         tellScene();
         light();
-        // the screen's opening animation can put its buttons back to their up state (seen on the Retroid): light again
-        [700, 1600, 3000].forEach(function (t) { setTimeout(function () { if (P.scene === name && P.lit) light(); }, t); });
-        if (name === 'title') { levelText(); [80, 600].forEach(function (t) { setTimeout(levelText, t); }); }
-        if (SAFE[name] || name === 'story') [40, 700, 1600].forEach(function (t) { setTimeout(function () { if (P.scene === name) layout(); }, t); });
+        if (name === 'title') { P.start = saved(); levelText(); [80, 600].forEach(function (t) { setTimeout(levelText, t); }); }
+        if (SAFE[name]) [40, 700, 1600].forEach(function (t) { setTimeout(function () { if (P.scene === name) layout(); }, t); });
     }
+    var POPUP = {popup: 1, pausehelp: 1, intro: 1, score: 1};
     var SCREEN_OF = {GuiMainMenu: 'title', GuiInstructions: 'help1', GuiInstructions2: 'help2', GuiGame: 'game'};
     var prevEvent = window.__mwEvent;
     window.__mwEvent = function (e, a) {
@@ -135,6 +150,7 @@
         switch (e) {
             case 'screen':
                 hush();
+                P.ready = false;   // its first button lights on 'ready'
                 if (a === 'GuiGame') hudAt = [0, 0];   // a new HUD
                 setScene(SCREEN_OF[a] || (/^GuiCutScene/.test(a) ? 'story' : 'boot'));
                 break;
@@ -143,10 +159,14 @@
                 if (/^mcGuiIntroLevel/.test(a)) setScene('intro');
                 else if (a === 'mcPopupCheat') setScene('game');   // typed with the keyboard
                 else if (/^mcGuiInstructions/.test(a)) setScene('pausehelp');
+                else if (/^mcGuiScorecard/.test(a)) setScene('score');
                 else setScene('popup');
                 break;
             case 'dropPopup':
-                if (!quiet && (P.scene === 'popup' || P.scene === 'intro' || P.scene === 'pausehelp')) setScene('game');
+                if (!quiet && POPUP[P.scene]) setScene('game');
+                break;
+            case 'ready':   // the screen's first tick: its buttons are built (a hover set before that can be undone)
+                P.ready = true; light();
                 break;
             case 'level':
                 P.level = +a || 1;
@@ -162,6 +182,7 @@
     function light() {
         var sc = SCREENS[P.scene], name = P.scene, n = ++lightTry;
         if (!nav() || !sc || !sc.buttons.length) return;
+        if (!P.ready && !POPUP[P.scene]) return;   // a screen: wait for its first tick ('ready')
         (function retry(k) {
             if (n !== lightTry || P.scene !== name) return;
             var b = btnName();
