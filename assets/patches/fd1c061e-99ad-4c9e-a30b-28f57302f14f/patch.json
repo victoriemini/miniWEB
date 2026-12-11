@@ -1,15 +1,14 @@
 {
   "name": {"pt": "Fight-O-Sphere modernizado", "en": "Fight-O-Sphere modernized"},
   "options": [
-    {"id": "responsive", "label": {"pt": "Tela responsiva (sem bordas, 16:9 a 1:1)", "en": "Responsive screen (no bars, 16:9 to 1:1)"}, "default": true},
-    {"id": "navigation", "label": {"pt": "Menus pelo controle (com destaque)", "en": "Menus with the gamepad (highlighted)"}, "default": true},
-    {"id": "instructions", "label": {"pt": "Instruções com os botões do controle", "en": "Instructions show gamepad buttons"}, "default": true},
-    {"id": "cheats", "label": {"pt": "Trapaças no menu de pausa", "en": "Cheats in the pause menu"}, "default": true}
+    {"id": "responsive", "category": "display", "label": {"pt": "Tela responsiva (sem bordas, 16:9 a 1:1)", "en": "Responsive screen (no bars, 16:9 to 1:1)"}, "default": true},
+    {"id": "navigation", "category": "input", "label": {"pt": "Menus pelo controle (com destaque)", "en": "Menus with the gamepad (highlighted)"}, "default": true},
+    {"id": "instructions", "category": "input", "label": {"pt": "Instruções com os botões do controle", "en": "Instructions show gamepad buttons"}, "default": true},
+    {"id": "cheats", "category": "cheats", "label": {"pt": "Trapaças no menu de pausa", "en": "Cheats in the pause menu"}, "default": true}
   ],
   "script": "patch.js",
   "files": [
     {"path": "CNAdventureTime4.swf", "swfpatch": "CNAdventureTime4.swfpatch"},
-    {"path": "preload.swf", "swfpatch": "preload.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey", "inputs": ["gamepad", "touch"]},
     {"path": "main.swf", "swfpatch": "main-hang.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main-keys-hang.swfpatch", "option": "responsive"},

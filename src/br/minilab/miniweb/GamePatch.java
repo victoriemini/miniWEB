@@ -26,7 +26,8 @@ import java.util.zip.Inflater;
  * Patch pack of one Flashpoint game (assets/patches/&lt;id&gt;/patch.json): changes applied while the game is served,
  * never to the game file. Each pack can be switched off (whole or by option) in the game settings.
  *
- * patch.json: options [{id, label{pt,en}, default}], files [{path, swfpatch | replace{from: to} (to may hold {Key:<DOM code>}, e.g. {Key:Space}: the button that sends it), option?, needs?,
+ * patch.json: options [{id, label{pt,en}, default, category}] (category: display, input, translation, save, cheats, fix,
+ * graphics, audio, achievements; shown in the game settings), files [{path, swfpatch | replace{from: to} (to may hold {Key:<DOM code>}, e.g. {Key:Space}: the button that sends it), option?, needs?,
  * inputs?}] (inputs: input modes, as InputDevices, the file applies in; the mode when the game opens counts),
  * gameTouch {gamepad|touch|keyboard: bool} (whether a finger on the game reaches it in that mode; default true),
  * touchPad (the game's on-screen gamepad, see VirtualPad),
@@ -54,9 +55,136 @@ final class GamePatch {
     }
 
     static final class Option {
-        final String id, label;
+        final String id, label, category;
         final boolean def;
-        Option(String id, String label, boolean def) { this.id = id; this.label = label; this.def = def; }
+        Option(String id, String label, boolean def, String category) {
+            this.id = id; this.label = label; this.def = def; this.category = category;
+        }
+    }
+
+    /** Text of a patch category, or 0 if unknown. */
+    static int categoryLabel(String category) {
+        switch (category == null ? "" : category) {
+            case "display": return R.string.patch_cat_display;
+            case "input": return R.string.patch_cat_input;
+            case "translation": return R.string.patch_cat_translation;
+            case "save": return R.string.patch_cat_save;
+            case "cheats": return R.string.patch_cat_cheats;
+            case "fix": return R.string.patch_cat_fix;
+            case "graphics": return R.string.patch_cat_graphics;
+            case "audio": return R.string.patch_cat_audio;
+            case "achievements": return R.string.patch_cat_achievements;
+            default: return 0;
+        }
+    }
+
+    // ---- shared modules: assets/patches/_modules/<id>/module.json ----
+    // {name{pt,en}, category, default, variants [{file, sha256, swfpatch}]}: a fix miniWEB applies to any game whose
+    // file has that name and that sha256 (one variant per version of the file), with or without a game pack.
+    // Switch per game: "module:<id>" in the game's patch settings. The games where a module applied are remembered
+    // (modulesSeen) so the settings can list it.
+    static final String MODULES = "patches/_modules";
+
+    static final class Module {
+        final String id, category;
+        final JSONObject json;
+        Module(String id, JSONObject json) { this.id = id; this.json = json; category = json.optString("category"); }
+        String name() { return label(json.opt("name")); }
+        boolean def() { return json.optBoolean("default", true); }
+    }
+
+    private static List<Module> modules;
+
+    static synchronized List<Module> modules(Context c) {
+        if (modules != null) return modules;
+        List<Module> l = new ArrayList<>();
+        try {
+            String[] dirs = c.getAssets().list(MODULES);
+            if (dirs != null) for (String d : dirs) {
+                try (InputStream in = c.getAssets().open(MODULES + "/" + d + "/module.json")) {
+                    l.add(new Module(d, new JSONObject(new String(readAll(in), StandardCharsets.UTF_8))));
+                } catch (Exception e) {
+                    Log.w(TAG, "patch: bad module " + d, e);
+                }
+            }
+        } catch (IOException ignored) { }
+        modules = l;
+        return l;
+    }
+
+    static Module module(Context c, String id) {
+        for (Module m : modules(c)) if (m.id.equals(id)) return m;
+        return null;
+    }
+
+    /** Whether a module is on for a game (settings "module:<id>", else its default). */
+    static boolean moduleOn(Module m, JSONObject saved) {
+        String k = "module:" + m.id;
+        return saved != null && saved.has(k) ? saved.optBoolean(k) : m.def();
+    }
+
+    /** Lower-case file names some module variant patches (to skip hashing every other file). */
+    static synchronized java.util.Set<String> moduleFiles(Context c) {
+        java.util.Set<String> r = new java.util.HashSet<>();
+        for (Module m : modules(c)) {
+            JSONArray v = m.json.optJSONArray("variants");
+            for (int i = 0; v != null && i < v.length(); i++) r.add(v.optJSONObject(i).optString("file").toLowerCase(Locale.ROOT));
+        }
+        return r;
+    }
+
+    /**
+     * File patched by the modules whose variant matches it (same file name, same sha256), or null. applied gets the
+     * id of each module that changed it.
+     */
+    static byte[] applyModules(Context c, String rel, Source original, JSONObject saved, java.util.function.Consumer<String> applied) {
+        String name = rel.substring(rel.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        if (!moduleFiles(c).contains(name)) return null;
+        try {
+            byte[] src = original.read();
+            String sha = sha256(src);
+            byte[] out = null;
+            for (Module m : modules(c)) {
+                if (!moduleOn(m, saved)) continue;
+                JSONArray v = m.json.optJSONArray("variants");
+                for (int i = 0; v != null && i < v.length(); i++) {
+                    JSONObject x = v.optJSONObject(i);
+                    if (!name.equals(x.optString("file").toLowerCase(Locale.ROOT)) || !sha.equals(x.optString("sha256"))) continue;
+                    byte[] p;
+                    try (InputStream in = c.getAssets().open(MODULES + "/" + m.id + "/" + x.getString("swfpatch"))) { p = readAll(in); }
+                    byte[] r = applySwf(out != null ? out : src, p);
+                    if (r == null) { Log.w(TAG, "patch: module " + m.id + " did not apply to " + rel); continue; }
+                    out = r;
+                    applied.accept(m.id);
+                    Log.d(TAG, "patch: module " + m.id + " on " + rel);
+                }
+            }
+            return out;
+        } catch (Exception e) {
+            Log.w(TAG, "patch: modules failed on " + rel, e);
+            return null;
+        }
+    }
+
+    static String sha256(byte[] b) throws java.security.NoSuchAlgorithmException {
+        StringBuilder h = new StringBuilder();
+        for (byte x : MessageDigest.getInstance("SHA-256").digest(b)) h.append(String.format("%02x", x));
+        return h.toString();
+    }
+
+    /** Modules that applied to a game at some point (for its settings). */
+    static List<String> modulesSeen(Context c, String gameKey) {
+        String s = Prefs.sp(c).getString("modulesSeen:" + gameKey, "");
+        List<String> r = new ArrayList<>();
+        for (String x : s.split(",")) if (!x.isEmpty()) r.add(x);
+        return r;
+    }
+
+    static void markSeen(Context c, String gameKey, String moduleId) {
+        List<String> l = modulesSeen(c, gameKey);
+        if (l.contains(moduleId)) return;
+        l.add(moduleId);
+        Prefs.sp(c).edit().putString("modulesSeen:" + gameKey, String.join(",", l)).apply();
     }
 
     /** The game's pack, or null when there is none. */
@@ -88,7 +216,7 @@ final class GamePatch {
         JSONArray a = j.optJSONArray("options");
         if (a != null) for (int i = 0; i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
-            if (o != null) r.add(new Option(o.optString("id"), label(o.opt("label")), o.optBoolean("default", true)));
+            if (o != null) r.add(new Option(o.optString("id"), label(o.opt("label")), o.optBoolean("default", true), o.optString("category")));
         }
         return r;
     }

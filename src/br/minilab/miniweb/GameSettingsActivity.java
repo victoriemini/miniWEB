@@ -49,6 +49,7 @@ public class GameSettingsActivity extends BaseActivity {
         String cur = getString(cfg.cursor == null ? R.string.auto_on_flash : cfg.cursor ? R.string.on : R.string.off);
         col.addView(Ui.row(this, getString(R.string.stick_cursor), cur + "\n" + getString(R.string.stick_cursor_hint), null, v -> chooseCursor()));
         if (pack != null) renderPatches();
+        renderModules();
         col.addView(Ui.sectionView(this, getString(R.string.screen)));
         String or = getString(cfg.orientation == null ? R.string.from_game : Controls.ORIENT_LANDSCAPE.equals(cfg.orientation)
                 ? R.string.landscape : Controls.ORIENT_PORTRAIT.equals(cfg.orientation) ? R.string.portrait : R.string.free);
@@ -71,7 +72,26 @@ public class GameSettingsActivity extends BaseActivity {
         if (!on) return;
         for (GamePatch.Option o : GamePatch.options(pack)) {
             final boolean v = cfg.patches != null && cfg.patches.has(o.id) ? cfg.patches.optBoolean(o.id) : o.def;
-            col.addView(Ui.row(this, o.label, getString(v ? R.string.on : R.string.off), null, x -> setPatch(o.id, !v)));
+            int cat = GamePatch.categoryLabel(o.category);
+            col.addView(Ui.row(this, o.label, (cat != 0 ? getString(cat) + " · " : "") + getString(v ? R.string.on : R.string.off),
+                    null, x -> setPatch(o.id, !v)));
+        }
+    }
+
+    /** Shared modules that applied to this game (GamePatch modules): one switch each. */
+    private void renderModules() {
+        List<String> seen = GamePatch.modulesSeen(this, gameKey);
+        if (seen.isEmpty()) return;
+        col.addView(Ui.sectionView(this, getString(R.string.game_modules)));
+        boolean first = true;
+        for (String id : seen) {
+            GamePatch.Module m = GamePatch.module(this, id);
+            if (m == null) continue;
+            final boolean v = GamePatch.moduleOn(m, cfg.patches);
+            int cat = GamePatch.categoryLabel(m.category);
+            col.addView(Ui.row(this, m.name(), (cat != 0 ? getString(cat) + " · " : "") + getString(v ? R.string.on : R.string.off)
+                    + (first ? "\n" + getString(R.string.game_modules_hint) : ""), null, x -> setPatch("module:" + id, !v)));
+            first = false;
         }
     }
 

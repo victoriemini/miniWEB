@@ -4,6 +4,12 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.19.0
+
+- Patches por categoria: as opções dos remasters agora mostram a categoria nas configurações do jogo (Tela, Controle, Trapaças e, no futuro, Tradução, Progresso, Correção, Gráficos, Áudio e Conquistas).
+- Patches compartilhados (módulos): correções que o miniWEB aplica sozinho em todo jogo que tem o mesmo arquivo, com ou sem remaster. Cada jogo pode desligar um módulo nas configurações, na seção "Patches compartilhados".
+- Primeiro módulo: a tela de abertura da Cartoon Network em tela cheia, que antes fazia parte do remaster do Fight-O-Sphere. Hoje ele cobre o Fight-O-Sphere. Outros jogos com outra versão dessa tela (como o Sound Castle 2) vão ganhar a sua variante.
+
 ## 0.18.1
 
 - Reconhecimento de controles: o app agora traz a base de controles da libretro (autoconfig do RetroArch) e a SDL_GameControllerDB, com mais de mil controles. Para controles de outras marcas (8BitDo, PowerA e afins), a família (Xbox, PlayStation ou Nintendo) vem dessa base, e as instruções dos remasters mostram as letras ou os símbolos certos.

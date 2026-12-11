@@ -380,4 +380,15 @@
     <string name="db_controls_tested">Remapped and tested</string>
     <string name="db_controls_hard">Hard to remap</string>
     <string name="db_engine">Engine</string>
+    <string name="patch_cat_display">Screen</string>
+    <string name="patch_cat_input">Controls</string>
+    <string name="patch_cat_translation">Translation</string>
+    <string name="patch_cat_save">Progress</string>
+    <string name="patch_cat_cheats">Cheats</string>
+    <string name="patch_cat_fix">Fix</string>
+    <string name="patch_cat_graphics">Graphics</string>
+    <string name="patch_cat_audio">Audio</string>
+    <string name="patch_cat_achievements">Achievements</string>
+    <string name="game_modules">Shared patches</string>
+    <string name="game_modules_hint">Fixes miniWEB applies to every game that has the same file</string>
 </resources>

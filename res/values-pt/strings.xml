@@ -380,4 +380,15 @@
     <string name="db_controls_tested">Remapeados e testados</string>
     <string name="db_controls_hard">Difíceis de remapear</string>
     <string name="db_engine">Motor</string>
+    <string name="patch_cat_display">Tela</string>
+    <string name="patch_cat_input">Controle</string>
+    <string name="patch_cat_translation">Tradução</string>
+    <string name="patch_cat_save">Progresso</string>
+    <string name="patch_cat_cheats">Trapaças</string>
+    <string name="patch_cat_fix">Correção</string>
+    <string name="patch_cat_graphics">Gráficos</string>
+    <string name="patch_cat_audio">Áudio</string>
+    <string name="patch_cat_achievements">Conquistas</string>
+    <string name="game_modules">Patches compartilhados</string>
+    <string name="game_modules_hint">Correções que o miniWEB aplica em todo jogo que tem o mesmo arquivo</string>
 </resources>

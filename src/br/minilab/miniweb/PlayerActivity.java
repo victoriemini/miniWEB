@@ -168,6 +168,21 @@ public class PlayerActivity extends Activity {
 
     // exit
     private boolean exiting = false;
+    private JSONObject moduleSettings;   // the game's patch settings, for the shared modules ("module:<id>")
+    private final Map<String, byte[]> moduleCache = new HashMap<>();   // zip entry -> patched bytes (empty: unchanged)
+
+    /** A game file changed by the shared patch modules (GamePatch.applyModules), or null. */
+    private byte[] moduleServe(String entry, GamePatch.Source original) {
+        synchronized (moduleCache) {
+            byte[] c = moduleCache.get(entry);
+            if (c != null) return c.length == 0 ? null : c;
+        }
+        final String key = gameKey;
+        byte[] b = GamePatch.applyModules(this, entry, original, moduleSettings, id -> { if (key != null) GamePatch.markSeen(this, key, id); });
+        synchronized (moduleCache) { moduleCache.put(entry, b == null ? new byte[0] : b); }
+        return b;
+    }
+
     private boolean fromLibrary = false;     // opened from the library (otherwise: Cocoon, ES-DE, file manager)
     private final Runnable exitNow = this::finishPlayer;
     private final Runnable savingNotice = () -> Toast.makeText(this, getString(R.string.saving), Toast.LENGTH_SHORT).show();
@@ -1121,6 +1136,7 @@ public class PlayerActivity extends Activity {
     private void prepareGame(File file) throws IOException {
         closeZip();
         pack = null;
+        synchronized (moduleCache) { moduleCache.clear(); }
         patchScene = "";
         patchMenu = false;
         swfDir = null;
@@ -1238,7 +1254,8 @@ public class PlayerActivity extends Activity {
             pageName = path.substring(1);
         }
         Log.d(TAG, "flashpoint: " + id + " → " + launch);
-        pack = GamePatch.load(this, id, Controls.readConfig(this, gameKey).patches);
+        moduleSettings = Controls.readConfig(this, gameKey).patches;
+        pack = GamePatch.load(this, id, moduleSettings);
         if (pack != null) pack.inputMode = input.mode;   // files with "inputs" follow the mode at opening
         patchBase = "content/" + host + path.substring(0, path.lastIndexOf('/') + 1);
         saveFile = Prefs.saveFile(this, gamePath, gameName, gameKey);
@@ -1619,9 +1636,12 @@ public class PlayerActivity extends Activity {
         try {
             GamePatch pk = pack;
             String base = patchBase;
-            if (pk != null && base != null && e.getName().startsWith(base)) {
-                final ZipEntry fe = e;
-                byte[] b = pk.serve(e.getName().substring(base.length()), () -> readAll(z.getInputStream(fe)), spaceLabel, this::keyButtonLabel);
+            final ZipEntry fe = e;
+            byte[] b = null;
+            if (pk != null && base != null && e.getName().startsWith(base))
+                b = pk.serve(e.getName().substring(base.length()), () -> readAll(z.getInputStream(fe)), spaceLabel, this::keyButtonLabel);
+            if (b == null) b = moduleServe(e.getName(), () -> readAll(z.getInputStream(fe)));
+            {
                 if (b != null) {
                     String t = path.toLowerCase(Locale.ROOT).endsWith(".swf") ? "application/x-shockwave-flash" : mimeType(e.getName());
                     return response(t, 200, "OK", headers, new ByteArrayInputStream(b));

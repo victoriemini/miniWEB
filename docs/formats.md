@@ -91,6 +91,20 @@ the state was saved (or `null`). After every load the page gets the window event
 and tells the app the screen again. The clocks the page sees (`performance.now`, `Date.now`, the rAF timestamp,
 `AudioContext.currentTime`) jump to the state's moment, possibly backwards: pack timers must accept that.
 
+## Patch categories and shared modules
+
+Each option of a pack's `patch.json` has a `category`, shown in the game settings: `display` (screen fit, 16:9 to
+1:1), `input` (gamepad navigation, remapping, on-screen gamepad, instructions with the buttons), `translation`,
+`save` (progress), `cheats`, `fix` (bugs, loading screens), `graphics`, `audio`, `achievements`.
+
+A shared module is a fix for every game that has the same file, with or without a pack:
+`assets/patches/_modules/<id>/module.json` = `{name{pt,en}, category, default, variants[{file, sha256, swfpatch}]}`.
+When the game serves a file with that name and that sha256 (one variant per version of the file), the app applies
+the variant's `.swfpatch`; a pack's own patch of the same file comes first. Switch per game: `"module:<id>"` in the
+game's patch settings; the settings list the modules that applied to the game at least once. The modules are also
+listed in miniWEB-db (`modules/<id>.json`, with the games that still need a variant). First module:
+`cn-loading-screen` (Cartoon Network loading screen in full screen; Fight-O-Sphere's `preload.swf`).
+
 ## Remaster packs: what the app gives `patch.js`
 
 `MiniWebPad` (Android bridge; other platforms give the same names):

@@ -1,0 +1,9 @@
+{
+  "name": {"pt": "Tela de abertura da Cartoon Network em tela cheia", "en": "Full-screen Cartoon Network loading screen"},
+  "category": "fix",
+  "default": true,
+  "_doc": "The Cartoon Network loading screen (LOADING, bar, CN logo animation) of preload.swf grown past 600x400 (tools/flash/grow.py), so no bars show around it. One variant per version of preload.swf; the game's main SWF must also switch the stage to noScale while the loader shows (Fight-O-Sphere: hook in PreloadCNGraphicLoaderStates.getLoaderScreen, in its pack).",
+  "variants": [
+    {"file": "preload.swf", "sha256": "625cd756f409fb077ed8f5ccb3d229d62c1e6156d410f74426b001e43a3185d5", "swfpatch": "preload-fight-o-sphere.swfpatch", "game": "fd1c061e-99ad-4c9e-a30b-28f57302f14f"}
+  ]
+}
