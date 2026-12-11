@@ -428,7 +428,11 @@
                     else gl.framebufferTexture2D(0x8ca8, 0x8ce0, d.target === 0x8513 ? 0x8515 + z : 0x0de1, o, lv);
                     if (gl.checkFramebufferStatus(0x8ca8) !== 0x8cd5) return null;
                     const px = f[5] === 4 ? new Float32Array(w * h * 4) : new Uint8Array(w * h * 4);
+                    while (gl.getError()) { /* drain earlier errors */ }
                     gl.readPixels(0, 0, w, h, f[0], f[1], px);
+                    // A lost context (e.g. GPU memory pressure) leaves px all zeros: fail the save
+                    // instead of writing a state with blank textures.
+                    if (gl.isContextLost() || gl.getError()) throw new Error("texture readback failed");
                     out.push(blob(new Uint8Array(px.buffer)));
                 }
             }

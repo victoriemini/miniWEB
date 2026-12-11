@@ -4,6 +4,16 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.17.1
+
+- Remaster de **Adventure Time: Righteous Quest** (aba Flashpoint): tela que se ajusta a qualquer formato, câmera da fase do tamanho da tela, HUD nos cantos e menus com fundo desfocado.
+- Os menus do jogo funcionam no controle, com o destaque do próprio jogo. Start mostra a ajuda da pausa e Select liga e desliga o som.
+- O jogo guarda o nível alcançado, e a tela de título volta para o maior nível salvo, com escolha de nível.
+- Cheats no menu de pausa: invencível, encher o poder do Jake, vida extra, vencer a fase e perder a fase.
+- Os popups de dica, as instruções da pausa e os placares crescem para caber na tela, e o cartão de abertura da fase ocupa a tela toda.
+- Savestates testados com o remaster: salvar e carregar no meio da fase funciona, e o save do nível continua intacto.
+- Correção: se o aparelho não conseguir ler a imagem do jogo ao salvar o estado (por falta de memória de vídeo), o app avisa que não salvou, em vez de gravar um estado com a tela em branco.
+
 ## 0.17.0
 
 - Os savestates dos jogos Flash agora são arquivos: continuam lá depois de fechar o jogo, de reiniciar o aparelho ou de reinstalar o app. Ficam ao lado do save, como `<nome>.state1`, `.state2` e `.state3`, cada um com a miniatura `.png` (o mesmo padrão do RetroArch), e vão pelo Syncthing.
