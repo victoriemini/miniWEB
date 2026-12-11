@@ -32,11 +32,10 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 ```json
 {
   "name": {"pt": "...", "en": "..."},
-  "options": [{"id": "responsive", "label": {"pt": "...", "en": "..."}, "default": true}],
+  "options": [{"id": "responsive", "category": "display", "label": {"pt": "...", "en": "..."}, "default": true}],
   "script": "patch.js",
   "files": [
     {"path": "Jogo.swf", "swfpatch": "Jogo.swfpatch"},
-    {"path": "preload.swf", "swfpatch": "preload.swfpatch", "option": "responsive"},
     {"path": "main.swf", "swfpatch": "main.swfpatch", "option": "instructions", "needs": "spaceKey"},
     {"path": "GUI_structure.xml", "option": "responsive", "replace": {"texto": "novo texto"}}
   ],
@@ -48,6 +47,7 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
 }
 ```
 
+- `category` de cada opção (0.19.0): `display`, `input`, `translation`, `save`, `cheats`, `fix`, `graphics`, `audio` ou `achievements`. As configurações do jogo agrupam por ela. Não misture duas categorias numa opção (ex.: navegação + progresso salvo = `input` + `save`).
 - `files`: cada arquivo servido pode receber um `.swfpatch` ou trocas de texto (`replace`). `option` liga a entrada a uma opção das configurações do jogo. `needs`: `space` (o perfil tem um botão no Espaço) ou `spaceKey` (e o rótulo dele cabe numa tecla, até 2 letras).
 - Vários `.swfpatch` para o mesmo arquivo são **encadeados**: cada um tem de ser gerado a partir do resultado do anterior (o SHA-1 confere). Ex.: `main-keys-hang.swfpatch` sai de mainK → mainKH, não do original. Se o SHA não bate, o app pula o patch em silêncio.
 - `keyboard` é o perfil de controle do pacote; `turbo` repete a tecla enquanto o botão está pressionado; `stickKeys` faz o analógico esquerdo mandar setas; `l2Cursor`: L2 segurado + D-pad move o cursor sem navegar.
@@ -78,6 +78,14 @@ Arte com direito autoral exportada vai só para o vault privado (`WORK/miniLAB/m
   - `MiniWebPad.inputFamily()` dá `"xbox"`, `"playstation"` ou `"nintendo"` (pelo fabricante), ou `""`;
   - `window.__miniwebInput(mode, name, family)` é chamado pelo app quando o jogo começa e quando um dispositivo conecta ou desconecta.
   Os botões do gamepad da tela chegam com os mesmos keycodes do controle físico, então o modo `touch` já funciona com o mapeamento de controle. No modo `keyboard` o app não muda nada: teclado e mouse chegam direto ao jogo.
+
+## Módulos compartilhados: `assets/patches/_modules/<id>/` (0.19.0)
+
+- `module.json` = `{name, category, default, variants: [{file, sha256, swfpatch}]}`. O app aplica a variante em **qualquer** jogo (com ou sem pacote) cujo arquivo servido tenha esse nome e esse sha256. O patch do próprio pacote para o mesmo arquivo tem prioridade. Cada jogo ganha a opção `module:<id>` nas configurações.
+- Use módulo quando o arquivo é **compartilhado entre jogos** (mesmo arquivo, mesmo sha256): telas de carregamento, intros de estúdio, bibliotecas. O que depende do código do jogo (ex.: o gancho `noScale`) fica no pacote.
+- Outra versão do mesmo arquivo (sha256 diferente) = outra variante no mesmo módulo.
+- Módulos existentes: `cn-loading-screen` (carregamento animado da CN, variante do Fight-O-Sphere; candidato: Sound Castle 2, `PreloadCNGraphicLoader`, sha256 31f52e46…). Registro de candidatos no miniWEB-db (`modules/<id>.json`).
+- Detalhes: `docs/formats.md`, seção "Patch categories and shared modules".
 
 ## `hooks.json` (patch.py)
 

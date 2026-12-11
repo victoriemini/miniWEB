@@ -37,6 +37,7 @@ Leia antes de começar:
 ### 1. Levantar o jogo
 - Ache o jogo no catálogo (`assets/flashpoint/catalog.json`) e baixe o mesmo zip que o app baixa (o sha256 tem de conferir). Monte a bancada: `scripts/mkbench.sh jogo.zip <pasta>` e sirva em segundo plano.
 - `swf.py <principal>.swf summary` e `classes`: motor, classes, tamanho do palco, fps, se usa `NO_SCALE`, se carrega SWFs e XMLs externos.
+- Confira o sha256 dos arquivos servidos contra os módulos em `assets/patches/_modules/*/module.json`: o que já tem variante vem pronto; versão nova de um arquivo conhecido vira variante nova.
 - Liste XMLs e textos trocáveis (teclas, textos, posições de botões). Responda o básico: botões usados, telas, como o jogo guarda o save, se tem trapaças internas.
 - Escreva `WORK/miniLAB/miniweb/analise-<jogo>.md` no vault (modelo: a do Fight-O-Sphere) com o que for confirmado.
 
@@ -45,7 +46,7 @@ Leia antes de começar:
 - Callbacks para trapaças que o jogo já tem.
 
 ### 3. Pacote e controle
-- `assets/patches/<id>/patch.json` com opções (`responsive`, `navigation`, `instructions`, `cheats`), perfil `keyboard`, `turbo`, `stickKeys`, `l2Cursor`.
+- `assets/patches/<id>/patch.json` com opções (`responsive`, `navigation`, `instructions`, `cheats`), cada uma com `category`, perfil `keyboard`, `turbo`, `stickKeys`, `l2Cursor`.
 - `patch.js` do jogo: copie o do Fight-O-Sphere e troque a tabela `SCREENS` (botões em coordenadas do quadro original, tirados do XML de GUI ou de `sprites.py`), o mapeamento de eventos para cenas e as regras de layout.
 - Navegação: o cursor do app aponta o botão (acende o hover), A clica com toque real, D-pad troca de botão, Start/B conforme a tela.
 - Se os botões têm nome de instância, prefira navegar **pelo nome, dentro do jogo** (callback que acha o botão, acende e clica com `dispatchEvent`), sem coordenadas nem toque: é o mais robusto a formato e escala (Righteous Quest, `mwBtn`). Botões `SimpleButton` acendem trocando `upState`↔`overState` (ver `armadilhas.md`).
@@ -70,7 +71,7 @@ Leia antes de começar:
 - Tela que não pode escalar até cobrir (botões sairiam da tela): escala até a caixa segura e **fundo desfocado** da própria tela atrás (`BitmapData` a 1/6 + `BlurFilter(32,32,2)`). Vale também para cartões de fase, popups de dica e placares.
 - Para cada tela, sem faixas: fundos de menu (`cover`), cenário (`fit` ou `grow.py`), peças penduradas (`hang`, `drop`), cores de reserva (`fill`), botões pela tabela do gancho.
 - Relayout ao girar (evento `resize` do palco) e folga do recorte da câmera em retrato (`safeTop`).
-- Tela de carregamento (`preload.swf` e afins): `grow.py` nas formas de fundo e `noScale` antes dela aparecer.
+- Tela de carregamento (`preload.swf` e afins): `grow.py` nas formas de fundo e `noScale` antes dela aparecer. Se o arquivo é compartilhado entre jogos (carregador da CN, intro de estúdio), o patch dele vira **módulo** em `assets/patches/_modules/` (ver `ferramentas.md`), não arquivo do pacote.
 
 ### 5. Testar
 - Bancada: todas as telas (título, história, seleção, introdução, fase, pausa, ajuda, sair, vitória, derrota, final) em 3:2, 16:9, 20:9, 4:3, 1:1 e retrato.

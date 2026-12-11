@@ -35,9 +35,9 @@ Conhecimento tirado do Fight-O-Sphere (`fd1c061e-99ad-4c9e-a30b-28f57302f14f`, *
 
 - Com `gameFullScreen=false` o jogo usa `NO_SCALE` e desenha a fase além do quadro 600x400: basta dar ao Ruffle um palco com a proporção da tela (`patch.js`, `fit()`), entre 1:1 e 16:9.
 - A interface fica no quadro 600x400 centralizado. As telas resolvem-se com `hang.py` (placas penduradas, cenário `fit`, fundos `cover`/`fill`) e uma tabela de botões no gancho de `GUIContainer.added`.
-- Tela de carregamento: `grow.py` nas formas de fundo do `preload.swf` (no Fight-O-Sphere: #2, #20 → -400..1000 × -300..700; preto final #53 → -1200..1800 × -1000..1400) + gancho do `noScale`.
+- Tela de carregamento: módulo compartilhado `cn-loading-screen` (`assets/patches/_modules/`), feito com `grow.py` nas formas de fundo do `preload.swf` (no Fight-O-Sphere: #2, #20 → -400..1000 × -300..700; preto final #53 → -1200..1800 × -1000..1400). O gancho do `noScale` (`PreloadCNGraphicLoaderStates.getLoaderScreen`) fica no pacote do jogo.
 
 ## Pendências de generalização
 
-- O `preload.swf` é o mesmo em todos os jogos da CN? Compare o hash; se for, o `preload.swfpatch` serve para todos.
+- O `preload.swf` muda entre jogos da CN (o do Sound Castle 2 tem outro sha256): cada versão vira uma variante do módulo `cn-loading-screen`. Mapear as versões na coleção.
 - Quantos dos jogos do catálogo usam o motor? Procurar `net/yamago` nos SWFs principais.
