@@ -96,7 +96,8 @@ and tells the app the screen again. The clocks the page sees (`performance.now`,
 `MiniWebPad` (Android bridge; other platforms give the same names):
 
 - `inputMode()`: `"gamepad"`, `"keyboard"` or `"touch"`; `inputName()`, `inputFamily()` (`"xbox"`, `"playstation"`,
-  `"nintendo"` or `""`). Changes call `window.__miniwebInput(mode, name, family, touchUi)`.
+  `"nintendo"` or `""`: from the vendor id, else from the controllers of miniWEB-db, RetroArch autoconfig and
+  SDL_GameControllerDB by vendor:product). Changes call `window.__miniwebInput(mode, name, family, touchUi)`.
 - `touchUi()`: touch in landscape. The finger taps the game's own buttons: menus (`scene(name, true)`) get no on-screen
   gamepad and the pack shows no highlight until the first gamepad action (and hides it again on the next touch).
   Touch in portrait keeps the on-screen gamepad and the highlight. With a gamepad or keyboard the on-screen gamepad

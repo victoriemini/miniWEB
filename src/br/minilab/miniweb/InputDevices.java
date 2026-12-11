@@ -13,7 +13,9 @@ import java.util.List;
  *   <li>mode: "gamepad" (a physical gamepad, built-in or external), else "keyboard" (an external alphabetic keyboard
  *   or a mouse), else "touch" (only the screen: the on-screen gamepad is the controller);</li>
  *   <li>the gamepad's name ("Retroid Pocket Controller") and family from the vendor id (xbox, playstation, nintendo:
- *   the button labels and the A/B position differ), for messages and for game patches.</li>
+ *   the button labels and the A/B position differ), for messages and for game patches. Other vendors: the family
+ *   of the controller in miniWEB-db (RetroArch autoconfig and SDL_GameControllerDB, by vendor:product), see
+ *   {@link #scan(android.content.Context)}.</li>
  * </ul>
  */
 final class InputDevices {
@@ -50,6 +52,20 @@ final class InputDevices {
     /** Built-in devices (power key, headset jack, touch screen) are left out where Android says so (API 29+). */
     private static boolean external(InputDevice d) {
         return Build.VERSION.SDK_INT < 29 || d.isExternal();
+    }
+
+    /** {@link #scan()} plus the miniWEB-db family of a controller whose vendor says nothing (8BitDo, PowerA...).
+     *  Android's own name is kept: several devices share ids (the Retroid Pocket Classic reports the Pocket 5's). */
+    static Info scan(android.content.Context c) {
+        Info r = scan();
+        if (c != null && !r.gamepads.isEmpty() && r.family.isEmpty()) {
+            String[] k = GameDb.controller(c, r.vendor, r.product);
+            if (k != null) {
+                r.family = k[1];
+                if (r.gamepad.isEmpty()) r.gamepad = k[0];
+            }
+        }
+        return r;
     }
 
     static Info scan() {

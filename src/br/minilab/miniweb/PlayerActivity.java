@@ -207,6 +207,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        input = InputDevices.scan(this);   // with miniWEB-db (needs the context the field initializer lacks)
         DebugLog.init(this);
         DebugLog.log("APP", "player opened " + getIntent().getStringExtra("path"));
         Window w = getWindow();
@@ -508,7 +509,7 @@ public class PlayerActivity extends Activity {
      * on-screen gamepad shown or hidden, and the game's patch told (window.__miniwebInput(mode, name, family)).
      */
     private void inputChanged() {
-        InputDevices.Info now = InputDevices.scan(), before = input;
+        InputDevices.Info now = InputDevices.scan(this), before = input;
         input = now;
         if (!now.sameAs(before)) {
             DebugLog.log("INPUT", now.toString());

@@ -59,6 +59,20 @@ final class GameDb {
         }
     }
 
+    /** {name, family} of a controller by USB ids (controllers table: RetroArch autoconfig, then SDL_GameControllerDB),
+     *  or null. family: xbox, playstation, nintendo or "". */
+    static String[] controller(Context c, int vendor, int product) {
+        SQLiteDatabase d = open(c);
+        if (d == null) return null;
+        try (Cursor k = d.rawQuery("SELECT name, family FROM controllers WHERE id = ?",
+                new String[]{String.format(java.util.Locale.ROOT, "%04x:%04x", vendor, product)})) {
+            return k.moveToFirst() ? new String[]{k.getString(0), k.getString(1)} : null;
+        } catch (Exception e) {
+            Log.w(TAG, "miniweb-db: controller", e);   // older bundled database without the table
+            return null;
+        }
+    }
+
     /** Flashpoint id of a storage key ("flashpoint:<id>"), or null. */
     static String idOf(String gameKey) {
         return gameKey != null && gameKey.startsWith(Flashpoint.KEY_PREFIX) ? gameKey.substring(Flashpoint.KEY_PREFIX.length()) : null;

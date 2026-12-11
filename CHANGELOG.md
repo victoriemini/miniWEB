@@ -4,6 +4,12 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.18.1
+
+- Reconhecimento de controles: o app agora traz a base de controles da libretro (autoconfig do RetroArch) e a SDL_GameControllerDB, com mais de mil controles. Para controles de outras marcas (8BitDo, PowerA e afins), a família (Xbox, PlayStation ou Nintendo) vem dessa base, e as instruções dos remasters mostram as letras ou os símbolos certos.
+- Cada build sai com as duas bases atualizadas.
+- O Retroid continua como antes.
+
 ## 0.18.0
 
 - Base de dados própria: o app agora traz o [miniWEB-db](https://github.com/victoriemini/miniWEB-db), que guarda o que o miniWEB sabe de cada jogo do Flashpoint, além do que o Flashpoint informa.
