@@ -16,7 +16,7 @@
  *   arrows, mwArrows) and PLAY starts there (the game's own screen change, mwGoto).
  * - instructions: the keys drawn on the art ("SPACE", "Z") show the button that sends them (mwKeys): the gamepad's
  *   letter in the art's font or its PlayStation symbol, the on-screen gamepad's icon in touch, the original with the
- *   keyboard. From MiniWebPad.keyGlyph (app 0.17.3+) or keyLabel; redrawn on "miniweb:keymap".
+ *   keyboard. From MiniWebPad.keyGlyph (app 0.17.3+); redrawn on "miniweb:keymap".
  * - input mode (MiniWebPad.inputMode(), updated by window.__miniwebInput): "gamepad" and "touch" (on-screen gamepad)
  *   get the navigation; "keyboard" (keyboard and mouse) gets the original game: no navigation, every touch passes.
  * - touch: a finger always reaches the game (its own buttons take taps). Touch in landscape (MiniWebPad.touchUi(),
@@ -164,7 +164,8 @@
         switch (e) {
             case 'screen':
                 // PLAY tapped on the title (the game's own click goes to level 1): start at the chosen level instead
-                if (a === 'GuiCutScene01' && P.scene === 'title' && P.start > 1 && !P.going) { var to = P.start; setTimeout(function () { startAt(to); }, 0); }
+                // (also PLAY on the second instructions page, which the title's INSTRUCTIONS leads to)
+                if (a === 'GuiCutScene01' && (P.scene === 'title' || P.scene === 'help2') && P.start > 1 && !P.going) { var to = P.start; setTimeout(function () { startAt(to); }, 0); }
                 P.going = false;
                 hush();
                 P.ready = false;   // its first button lights on 'ready'
@@ -243,7 +244,7 @@
         if (P.start > top) P.start = top;
         var show = top > 1 && opts.navigation !== false;
         call('mwText', 'mwLevel', show ? 'LEVEL ' + P.start : '');
-        levelArrows(show && pointer());
+        levelArrows(show, pointer());
     }
     function startAt(n) {
         unlight();
@@ -256,8 +257,7 @@
     // The instructions and hints draw the keys as static texts of the art ("SPACE", "Z"). With the keyboard they stay;
     // with a gamepad they hide and the button that sends the key is drawn in their place (mwKeys), with the text's
     // matrix, colour transform and filters: the gamepad's letter in the art's own font, a PlayStation symbol, or the
-    // on-screen gamepad's icon (touch). The button comes from MiniWebPad.keyGlyph(code) when the app has it, else from
-    // keyLabel(code) and the pack's icons (touchPad.icons in patch.json).
+    // on-screen gamepad's icon (touch, from its gameplay state). MiniWebPad.keyGlyph(code) (app 0.17.3) says which.
     var KEYTEXT = {Space: 'SPACE', KeyZ: 'Z'};   // DOM key code -> the art's text
     var KEYMAX = {Space: 3.6, KeyZ: 1.1};   // widest label that fits its place, in text heights ("Z" sits in a small circle)
     // outlines of the game's key-art font (JottFLF, AssetLibrary font 77; tools/flash/glyphs.py): per letter its advance
@@ -272,29 +272,6 @@
         '1': [0.71, [0,0.33,-0.03,1,0.48,-0.94,1,0.48,-0.95,1,0.48,-0.96,1,0.48,-0.97,1,0.47,-0.98,1,0.47,-0.99,1,0.46,-0.99,1,0.45,-1,1,0.44,-1,1,0.43,-1,1,0.42,-0.99,1,0.41,-0.99,1,0.4,-0.98,1,0.26,-0.92,1,0.25,-0.91,1,0.23,-0.89,1,0.23,-0.87,1,0.22,-0.86,1,0.22,-0.84,1,0.22,-0.83,1,0.23,-0.82,1,0.25,-0.81,1,0.26,-0.8,1,0.28,-0.8,1,0.3,-0.8,1,0.32,-0.81,1,0.34,-0.83,1,0.21,-0.05,1,0.21,-0.03,1,0.22,-0.02,1,0.22,-0.01,1,0.24,0.01,1,0.25,0.01,1,0.26,0.02,1,0.27,0.02,1,0.29,0.02,1,0.3,0.01,1,0.32,0,1,0.33,-0.01,1,0.33,-0.03,1,0.33,-0.03]],
         '2': [0.71, [0,0.07,-0.85,1,0.06,-0.84,1,0.05,-0.82,1,0.05,-0.81,1,0.06,-0.79,1,0.06,-0.78,1,0.07,-0.77,1,0.08,-0.76,1,0.1,-0.76,1,0.11,-0.75,1,0.13,-0.75,1,0.14,-0.76,1,0.16,-0.77,1,0.2,-0.81,1,0.24,-0.83,1,0.27,-0.85,1,0.31,-0.87,1,0.33,-0.88,1,0.36,-0.88,1,0.38,-0.88,1,0.4,-0.88,1,0.41,-0.87,1,0.42,-0.86,1,0.43,-0.85,1,0.43,-0.84,1,0.44,-0.81,1,0.43,-0.79,1,0.42,-0.76,1,0.4,-0.72,1,0.38,-0.69,1,0.35,-0.65,1,0.32,-0.61,1,0.29,-0.57,1,0.26,-0.52,1,0.22,-0.47,1,0.19,-0.43,1,0.16,-0.38,1,0.13,-0.32,1,0.1,-0.27,1,0.07,-0.22,1,0.05,-0.16,1,0.03,-0.1,1,0.02,-0.05,1,0.02,-0.03,1,0.02,-0.02,1,0.03,-0,1,0.04,0,1,0.05,0.01,1,0.07,0,1,0.12,-0.01,1,0.17,-0.02,1,0.22,-0.03,1,0.26,-0.04,1,0.31,-0.04,1,0.35,-0.04,1,0.39,-0.04,1,0.42,-0.03,1,0.45,-0.03,1,0.49,-0.02,1,0.52,-0.01,1,0.55,-0,1,0.56,-0,1,0.58,-0,1,0.59,-0.01,1,0.61,-0.02,1,0.62,-0.03,1,0.62,-0.04,1,0.63,-0.05,1,0.63,-0.07,1,0.62,-0.08,1,0.61,-0.1,1,0.6,-0.11,1,0.59,-0.12,1,0.57,-0.12,1,0.54,-0.13,1,0.51,-0.14,1,0.47,-0.15,1,0.43,-0.15,1,0.39,-0.15,1,0.35,-0.16,1,0.31,-0.16,1,0.27,-0.16,1,0.23,-0.15,1,0.2,-0.15,1,0.17,-0.14,1,0.17,-0.15,1,0.18,-0.17,1,0.19,-0.19,1,0.21,-0.23,1,0.24,-0.27,1,0.26,-0.32,1,0.29,-0.36,1,0.31,-0.4,1,0.34,-0.44,1,0.37,-0.47,1,0.4,-0.51,1,0.42,-0.55,1,0.45,-0.58,1,0.47,-0.61,1,0.49,-0.65,1,0.51,-0.68,1,0.53,-0.71,1,0.54,-0.75,1,0.55,-0.78,1,0.56,-0.81,1,0.56,-0.84,1,0.55,-0.87,1,0.54,-0.9,1,0.52,-0.93,1,0.49,-0.96,1,0.46,-0.98,1,0.42,-0.99,1,0.38,-0.99,1,0.34,-0.99,1,0.3,-0.99,1,0.26,-0.97,1,0.21,-0.96,1,0.17,-0.93,1,0.13,-0.91,1,0.1,-0.88,1,0.07,-0.85,1,0.07,-0.85]]
     };
-    // the on-screen gamepad's icons (patch.json touchPad.icons; Tabler icons, 24x24, stroke 2)
-    var PADICON = {A: 'snowflake', B: 'arrow-big-up', X: 'bomb'};
-    var ICONS = {
-        snowflake: ['M10 4l2 1l2 -1', 'M12 2v6.5l3 1.72', 'M17.928 6.268l.134 2.232l1.866 1.232', 'M20.66 7l-5.629 3.25l.01 3.458',
-            'M19.928 14.268l-1.866 1.232l-.134 2.232', 'M20.66 17l-5.629 -3.25l-2.99 1.738', 'M14 20l-2 -1l-2 1', 'M12 22v-6.5l-3 -1.72',
-            'M6.072 17.732l-.134 -2.232l-1.866 -1.232', 'M3.34 17l5.629 -3.25l-.01 -3.458', 'M4.072 9.732l1.866 -1.232l.134 -2.232',
-            'M3.34 7l5.629 3.25l2.99 -1.738'],
-        bomb: ['M15.349 5.349l3.301 3.301a1.2 1.2 0 0 1 0 1.698l-.972 .972a7.5 7.5 0 1 1 -5 -5l.972 -.972a1.2 1.2 0 0 1 1.698 0l.001 .001',
-            'M17 7l1.293 -1.293a2.414 2.414 0 0 0 .707 -1.707a1 1 0 0 1 1 -1h1', 'M7 13a3 3 0 0 1 3 -3'],
-        'arrow-big-up': ['M9 20v-8h-3.586a1 1 0 0 1 -.707 -1.707l6.586 -6.586a1 1 0 0 1 1.414 0l6.586 6.586a1 1 0 0 1 -.707 1.707h-3.586v8a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z']
-    };
-    // gamepad families: the face label of each Android button (A = bottom, B = right, X = left, Y = top)
-    var FACE = {
-        nintendo: {A: 'B', B: 'A', X: 'Y', Y: 'X'},
-        playstation: {A: 'cross', B: 'circle', X: 'square', Y: 'triangle'}
-    };
-    var PS = {   // PlayStation symbols, drawn on a 24x24 box like the icons
-        cross: ['M6 6L18 18', 'M18 6L6 18'],
-        circle: ['M12 4.5a7.5 7.5 0 1 0 0.001 0z'],
-        square: ['M5.5 5.5h13v13h-13z'],
-        triangle: ['M12 4.5L19.5 18h-15z']
-    };
-
     // SVG path data -> polylines [[x, y, x, y...], ...] (lines, cubic and quadratic curves, arcs; curves flattened)
     function svgPolys(d) {
         var t = d.match(/[a-zA-Z]|-?(?:\d*\.\d+|\d+\.?)(?:e-?\d+)?/g) || [], i = 0, polys = [], cur = null;
@@ -385,7 +362,7 @@
     // what to draw for a key: null = the original art
     function keySpec(code) {
         var ICON = Math.min(ICON_SIZE, KEYMAX[code] || ICON_SIZE);   // the icon fits its place too
-        if (opts.instructions === false || input === 'keyboard') return null;
+        if (opts.instructions === false) return null;
         var g = json('keyGlyph', code);
         if (g && g.kind) {
             // app 0.17.3: {kind: 'icon', size, stroke, path} (one path, absolute M/L in a size x size box)
@@ -395,15 +372,8 @@
                 return strokeSpec(paths, ICON, vb, g.stroke ? +g.stroke / Math.max(vb[2], vb[3]) : 0);
             }
             if (g.kind === 'text' && g.text) return label(String(g.text).toUpperCase(), KEYMAX[code]);
-            return null;   // 'original' (keyboard, or no button sends the key)
         }
-        var l = json('keyLabel', code), b = l && l.button;   // older apps: keyLabel and the pack's own icons
-        if (!b) return null;
-        var mode = l.mode || input, fam = l.family || '';
-        if (mode === 'touch' && PADICON[b]) return strokeSpec(ICONS[PADICON[b]], ICON);
-        var face = (FACE[fam] && FACE[fam][b]) || l.label || b;
-        if (PS[face]) return strokeSpec(PS[face], Math.min(1.05, ICON));
-        return label(String(face).toUpperCase(), KEYMAX[code]);
+        return null;   // 'original' (keyboard, or no button sends the key), or an app without keyGlyph
     }
     function label(s, max) { return textSpec(s, max) || textSpec(s.replace(/[^A-Z0-9]/g, ''), max) || null; }
     var lastKeys = '';
@@ -421,13 +391,14 @@
     window.addEventListener('miniweb:keymap', function () { keys(true); });
 
     // ------------------------------------------------------------------ title: the level line takes taps (touch, mouse)
-    // arrows beside "LEVEL n" (in the text's colour and glow): a tap on the left one picks the level below, anywhere
-    // else on the line the one above. With a gamepad, up/down pick it (no arrows).
+    // arrows beside "LEVEL n" (in the text's colour and glow) with touch and mouse: a tap on the left one picks the level
+    // below, anywhere else on the line the one above. With a gamepad up/down pick it and no arrows are drawn (left/right
+    // move between the buttons), but the line still takes a finger (a handheld's built-in gamepad keeps it in gamepad mode).
     var ARROWS = [0, -0.45, -0.42, 1, -1.05, 0, 1, -0.45, 0.42, 1, -0.45, -0.42, 2, 0.45, -0.42, 3, 1.05, 0, 3, 0.45, 0.42, 3, 0.45, -0.42];
     var levelBox = null;   // the line's bounds on the stage while it takes taps
     function pointer() { return input !== 'gamepad'; }   // touch and keyboard/mouse
-    function levelArrows(show) {
-        var r = call('mwArrows', show ? ARROWS : null);
+    function levelArrows(show, arrows) {
+        var r = call('mwArrows', show && arrows ? ARROWS : null);
         levelBox = show && r && r.length === 4 && r[2] > 0 ? r : null;
     }
     function onLevel(e) {
