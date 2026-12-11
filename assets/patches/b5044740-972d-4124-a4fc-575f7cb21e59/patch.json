@@ -1,0 +1,240 @@
+{
+  "name": {
+    "pt": "Righteous Quest modernizado",
+    "en": "Righteous Quest modernized"
+  },
+  "options": [
+    {
+      "id": "responsive",
+      "label": {
+        "pt": "Tela responsiva (sem bordas, 16:9 a 1:1)",
+        "en": "Responsive screen (no bars, 16:9 to 1:1)"
+      },
+      "default": true
+    },
+    {
+      "id": "navigation",
+      "label": {
+        "pt": "Menus pelo controle (com destaque) e continuar da fase salva",
+        "en": "Menus with the gamepad (highlighted) and continue from the saved level"
+      },
+      "default": true
+    },
+    {
+      "id": "instructions",
+      "label": {
+        "pt": "Instruções com os botões do controle",
+        "en": "Instructions show gamepad buttons"
+      },
+      "default": true
+    },
+    {
+      "id": "cheats",
+      "label": {
+        "pt": "Trapaças no menu de pausa",
+        "en": "Cheats in the pause menu"
+      },
+      "default": true
+    }
+  ],
+  "script": "patch.js",
+  "files": [
+    {
+      "path": "game.swf",
+      "swfpatch": "game.swfpatch"
+    },
+    {
+      "path": "root/Loader.swf",
+      "swfpatch": "loader.swfpatch",
+      "option": "responsive"
+    },
+    {
+      "path": "root/AssetLibrary.swf",
+      "swfpatch": "assets-keys.swfpatch",
+      "option": "instructions",
+      "needs": "spaceKey",
+      "inputs": [
+        "gamepad",
+        "touch"
+      ]
+    },
+    {
+      "path": "root/global/gui/guiMainMenu.xml",
+      "option": "navigation",
+      "replace": {
+        "<data>": "<data>\r\n    <item id=\"mwLevel\" type=\"text\" x=\"176\" y=\"290\" depth=\"90\" text=\" \" font=\"mcFontArial\" size=\"18\" align=\"left\" color=\"0xFFFFFF\" bold=\"1\" italic=\"0\" shadow=\"0x103A7A,2,45,2\" glow=\"0x1D4E9E,8\" forceCenter=\"0\" />"
+      }
+    }
+  ],
+  "keyboard": {
+    "A": "Space",
+    "B": "ArrowUp",
+    "X": "Z",
+    "Y": "",
+    "START": "",
+    "SELECT": "",
+    "L1": "",
+    "R1": "",
+    "DPAD_UP": "ArrowUp",
+    "DPAD_DOWN": "ArrowDown",
+    "DPAD_LEFT": "ArrowLeft",
+    "DPAD_RIGHT": "ArrowRight"
+  },
+  "touchPad": {
+    "_doc": "On-screen gamepad: D-pad to walk (up jumps too), A snowball / Jake's ability (Space), B jump (Up), X Jake smashes every enemy (Z). patch.js calls MiniWebPad.padState: A alone on one-button screens, D-pad + A on the title (level choice), nothing on the level's title card, everything in the level.",
+    "landscape": {
+      "area": "screen",
+      "controls": [
+        {
+          "type": "dpad",
+          "anchor": "bl",
+          "x": 0.21,
+          "y": 0.23,
+          "r": 0.16
+        },
+        {
+          "type": "button",
+          "key": "A",
+          "shape": "round",
+          "anchor": "br",
+          "x": 0.13,
+          "y": 0.3,
+          "r": 0.085
+        },
+        {
+          "type": "button",
+          "key": "B",
+          "shape": "round",
+          "anchor": "br",
+          "x": 0.31,
+          "y": 0.17,
+          "r": 0.085
+        },
+        {
+          "type": "button",
+          "key": "X",
+          "shape": "round",
+          "anchor": "br",
+          "x": 0.13,
+          "y": 0.62,
+          "r": 0.075
+        }
+      ]
+    },
+    "portrait": {
+      "area": "belowGame",
+      "controls": [
+        {
+          "type": "dpad",
+          "anchor": "bl",
+          "x": 0.25,
+          "y": 0.4,
+          "r": 0.19
+        },
+        {
+          "type": "button",
+          "key": "A",
+          "shape": "round",
+          "anchor": "br",
+          "x": 0.15,
+          "y": 0.5,
+          "r": 0.1
+        },
+        {
+          "type": "button",
+          "key": "B",
+          "shape": "round",
+          "anchor": "br",
+          "x": 0.37,
+          "y": 0.32,
+          "r": 0.1
+        },
+        {
+          "type": "button",
+          "key": "X",
+          "shape": "round",
+          "anchor": "br",
+          "x": 0.37,
+          "y": 0.68,
+          "r": 0.085
+        }
+      ]
+    },
+    "state": "a",
+    "states": {
+      "none": {
+        "show": []
+      },
+      "a": {
+        "show": [
+          "A"
+        ],
+        "icons": {
+          "A": "check"
+        }
+      },
+      "title": {
+        "show": [
+          "DPAD",
+          "A"
+        ],
+        "icons": {
+          "A": "check"
+        }
+      },
+      "game": {
+        "show": [
+          "DPAD",
+          "A",
+          "B",
+          "X"
+        ],
+        "icons": {
+          "A": "snowflake",
+          "B": "arrow-big-up",
+          "X": "bomb"
+        }
+      }
+    }
+  },
+  "stickKeys": true,
+  "l2Cursor": false,
+  "cursorHidden": true,
+  "cheats": [
+    {
+      "type": "toggle",
+      "call": "mwInvul",
+      "label": {
+        "pt": "Invencível",
+        "en": "Invincible"
+      }
+    },
+    {
+      "type": "action",
+      "call": "mwJake",
+      "scene": "game",
+      "label": {
+        "pt": "Encher o poder do Jake",
+        "en": "Fill Jake's power"
+      }
+    },
+    {
+      "type": "action",
+      "call": "mwLife",
+      "scene": "game",
+      "label": {
+        "pt": "Ganhar uma vida",
+        "en": "Get an extra life"
+      }
+    },
+    {
+      "type": "action",
+      "call": "mwWin",
+      "scene": "game",
+      "label": {
+        "pt": "Vencer a fase",
+        "en": "Win the level"
+      }
+    }
+  ]
+}

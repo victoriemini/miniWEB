@@ -79,18 +79,22 @@ def hook_code(pool, event, args):
 OPS0 = {'getlocal0': 0xd0, 'getlocal1': 0xd1, 'dup': 0x2a, 'pop': 0x29, 'swap': 0x2b, 'add': 0xa0, 'subtract': 0xa1, 'multiply': 0xa2,
         'divide': 0xa3, 'returnvalue': 0x48, 'returnvoid': 0x47, 'greaterequals': 0xb0, 'negate': 0x90, 'pushtrue': 0x26, 'pushfalse': 0x27, 'pushnull': 0x20, 'not': 0x96,
         'convert_d': 0x75, 'convert_s': 0x70, 'istypelate': 0xb3, 'greaterthan': 0xaf, 'lessthan': 0xad,
-        'oplabel': 0x09, 'getlocal2': 0xd2, 'getlocal3': 0xd3, 'pushundefined': 0x21}   # oplabel: the AVM2 'label' instruction, required where a backward jump lands
+        'oplabel': 0x09, 'getlocal2': 0xd2, 'getlocal3': 0xd3, 'pushundefined': 0x21,
+        'bitor': 0xa9, 'bitand': 0xa8, 'equals': 0xab, 'strictequals': 0xac, 'lessequals': 0xae, 'coerce_a': 0x82}   # oplabel: the AVM2 'label' instruction, required where a backward jump lands
 OPSM = {'getproperty': 0x66, 'setproperty': 0x61, 'getlex': 0x60, 'findpropstrict': 0x5d}
 OPSMN = {'callproperty': 0x46, 'callpropvoid': 0x4f, 'constructprop': 0x4a}
-OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17, 'ifne': 0x14}
+OPSJ = {'iffalse': 0x12, 'iftrue': 0x11, 'jump': 0x10, 'iflt': 0x15, 'ifgt': 0x17, 'ifne': 0x14, 'ifeq': 0x13, 'ifge': 0x18, 'ifle': 0x16}
 
 def assemble(pool, ops, traitmn=None, funcs=None):
     """Tiny AVM2 assembler: ops like "getlocal0", ["getproperty", "stage"], ["getlex", "pkg::Name"],
     ["callproperty", "name", n], ["pushshort", 400], ["pushbyte", -2], ["getlocal", 4], ["setlocal", 4],
-    ["iffalse", "L1"], ["label", "L1"]. A hook's "locals": n makes room for local registers up to n - 1.
+    ["iffalse", "L1"], ["label", "L1"], ["newobject", n]. A hook's "locals": n makes room for local registers up to n - 1.
     Returns (code, max_stack_estimate)."""
     def mn(name):
-        if name.startswith('@'): return traitmn[name[1:]]   # the patched class's own member (private/protected too)
+        if name.startswith('@'):
+            if '/' in name:   # "@pkg.Class/member": another class's member by its trait's multiname (protected too)
+                cls, _, mem = name[1:].rpartition('/'); return pool.traits[cls][mem]
+            return traitmn[name[1:]]   # the patched class's own member (private/protected too)
         pkg, _, n = name.rpartition('::'); return pool.qname(pkg, n)
     out = bytearray(); fix = []; labels = {}
     for op in ops:
@@ -103,6 +107,7 @@ def assemble(pool, ops, traitmn=None, funcs=None):
         elif k == 'pushshort': out.append(0x25); out += u30(op[1] & 0xffffffff)
         elif k == 'pushstring': out.append(0x2c); out += u30(pool.string(op[1]))
         elif k == 'newarray': out.append(0x56); out += u30(op[1])
+        elif k == 'newobject': out.append(0x55); out += u30(op[1])   # op[1] name/value pairs from the stack
         elif k == 'getlocal': out.append(0x62); out += u30(op[1])
         elif k == 'setlocal': out.append(0x63); out += u30(op[1])
         elif k in OPSJ: out.append(OPSJ[k]); fix.append((len(out), op[1])); out += b'\0\0\0'
@@ -114,7 +119,8 @@ def assemble(pool, ops, traitmn=None, funcs=None):
     return bytes(out), 12
 
 def patch_abc(a, hooks, log):
-    pool = Pool(a); edits = {}; locs = {}; newfn = []   # newfn: (params, code, stack, locals, scope depth)   # locs: method -> local registers the injected code needs
+    pool = Pool(a); edits = {}; locs = {}; newfn = []   # newfn: (params, code, stack, locals, scope depth); locs: method -> local registers the injected code needs
+    pool.traits = {cn: {swf.mname(a, t[1]): t[1] for t in a.inst[i]['traits']} for i, cn, _ in swf.classes(a)}   # every class's members, for "@pkg.Class/member"
     for i, cname, sup in swf.classes(a):
         ins = a.inst[i]
         ms = [('<init>', ins['iinit'])] + [(swf.mname(a, t[1]), t[2]) for t in ins['traits'] if t[0] in ('method', 'getter', 'setter')]
