@@ -51,7 +51,17 @@ Leia antes de começar:
 - Se os botões têm nome de instância, prefira navegar **pelo nome, dentro do jogo** (callback que acha o botão, acende e clica com `dispatchEvent`), sem coordenadas nem toque: é o mais robusto a formato e escala (Righteous Quest, `mwBtn`). Botões `SimpleButton` acendem trocando `upState`↔`overState` (ver `armadilhas.md`).
 - Instruções: troque textos de tecla por `{Space}` etc. via `replace`; ícones desenhados, como em `keysprite.py`.
 - Gamepad na tela (`touchPad` no `patch.json`): só os botões que o jogo usa, posições para paisagem e retrato, e `send` para atalhos (ex.: B como pular). Combine o layout com o Victor.
-- Um mapeamento por tipo de entrada (pedido do Victor): controle, teclado e mouse, gamepad na tela. O `patch.js` lê `MiniWebPad.inputMode()` e escuta `window.__miniwebInput`. No modo `keyboard`, deixe o jogo como o original (teclas e mouse dele, sem navegação forçada nem cursor do app). Nos modos `gamepad` e `touch`, use a navegação e as instruções com botões. A família do controle (`inputFamily`) permite mostrar o botão certo nas instruções (A/B do Xbox, ✕/○ do PlayStation, A/B trocados no Nintendo) No Fight-O-Sphere (0.15.20): controle e gamepad da tela navegam e o dedo na área do jogo é ignorado (`gameTouch`); teclado e mouse ficam com o jogo original (`inputs` nas instruções). Na 0.15.24, o gamepad na tela muda por tela, com ícones. Na 0.15.23, o botão selecionado acende pelo próprio jogo (`mwHover`), sem cursor. Na 0.15.21, o dedo vale só nas bandeiras de som e "?" do placar, filtrado no `patch.js`. Ícones por família: [PLANEJADO].
+- Um mapeamento por tipo de entrada (pedido do Victor): controle, teclado e mouse, gamepad na tela. O `patch.js` lê `MiniWebPad.inputMode()` e escuta `window.__miniwebInput`. No modo `keyboard`, deixe o jogo como o original (teclas e mouse dele, sem navegação forçada nem cursor do app). Nos modos `gamepad` e `touch`, use a navegação e as instruções com botões. A família do controle (`inputFamily`) permite mostrar o botão certo nas instruções (A/B do Xbox, ✕/○ do PlayStation, A/B trocados no Nintendo) No Fight-O-Sphere (0.15.20): controle e gamepad da tela navegam e o dedo na área do jogo é ignorado (`gameTouch`); teclado e mouse ficam com o jogo original (`inputs` nas instruções). Na 0.15.24, o gamepad na tela muda por tela, com ícones. Na 0.15.23, o botão selecionado acende pelo próprio jogo (`mwHover`), sem cursor. Na 0.15.21, o dedo valia só nas bandeiras de som e "?" do placar (superado na 0.17.2: o dedo sempre chega ao jogo). Ícones por família: [PLANEJADO].
+- **Política de toque e pad** (0.17.2; a API está em `docs/formats.md`, seção "Remaster packs", que é a fonte da verdade):
+  - Paisagem sem controle (`touchUi()`): o dedo toca os botões do próprio jogo. Nas telas `scene(name, true)` o app esconde o pad sozinho; sem destaque (`hl() = nav() && (!touchUi || padUsed)`).
+  - Retrato sem controle: o pad aparece embaixo, com os estados, e o D-pad navega com destaque. O toque no jogo continua valendo.
+  - Controle ou teclado: sem pad na tela, com navegação e destaque. O toque continua valendo.
+  - **Não filtre o dedo**: o toque sempre chega ao jogo. Marque certo quais cenas são menu e garanta que o clique do jogo leve ao mesmo lugar que o A do controle (ex.: PLAY respeitando a fase salva).
+- **Instruções com o botão em uso**: use `{Key:<code>}` nos `replace` quando a tecla é texto vindo de XML. Quando é arte fixa, desenhe o rótulo em tempo de execução com `MiniWebPad.keyGlyph(code)` (0.17.3: ícone do pad já achatado em `M/L` numa caixa de 24, letra, ou `original` no teclado) e redesenhe no evento `miniweb:keymap`. Meta do Victor:
+  - sem controle, o ícone (ou a letra) do botão do pad na tela;
+  - com controle, o botão físico da família;
+  - sempre com a cor, o contorno e os filtros do texto original.
+- **Savestates** (0.17.0+): o pacote guarda o próprio estado em `window.__mwStateHooks.save()` e o restaura no evento `miniweb:stateloaded` (cena, seleção, pad). Teste salvar e carregar em cada tipo de tela.
 - Save: confira que sobrevive a fechar e a `force-stop`; se não, gancho com `flush`.
 
 ### 4. Tela responsiva (16:9 a 1:1, retrato 1:1 no alto)
@@ -71,7 +81,8 @@ Leia antes de começar:
   - nenhuma faixa preta, corte ou quadro 600×400 solto no meio em **nenhuma** tela de 16:9 a 1:1, incluindo cartões de fase, popups de dica, placares e final;
   - todos os menus pelo controle, com o destaque do botão escolhido; o fim do jogo alcançado e navegado;
   - instruções com os botões; trapaças funcionando; save sobrevive a fechar e a `force-stop`;
-  - gamepad na tela com estado certo em cada tela;
+  - gamepad na tela com estado certo em cada tela, nos três modos (paisagem sem controle, retrato, controle), e o toque direto funcionando;
+  - savestate salvo e carregado em menu e em gameplay, voltando para a cena certa;
   - sem erros do Ruffle; nenhuma configuração do aparelho alterada.
 
 ### 6. Entregar
