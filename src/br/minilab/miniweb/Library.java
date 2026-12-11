@@ -165,7 +165,8 @@ final class Library {
 
     /**
      * Cached cover (generated if needed). May be slow: call it off the UI thread.
-     * Order: chosen > image next to the .web > inside the .web > screenshot.
+     * Order: chosen > image next to the .web > inside the .web > miniWEB-art (logo over hero) > Flashpoint logo >
+     * screenshot.
      */
     static Bitmap cover(Context c, Game j, int side) {
         File chosen = chosenCover(c, j.gameKey);
@@ -173,8 +174,9 @@ final class Library {
         File photo = screenshotFile(c, j.gameKey);
         long source = Math.max(j.file.lastModified(), Math.max(chosen.lastModified(),
                 Math.max(photo.lastModified(), nextToGame != null ? nextToGame.lastModified() : 0)));
+        boolean art = j.fpId != null && Art.has(c, j.fpId);
         File cache = new File(Prefs.coversDir(c),
-                Integer.toHexString(j.file.getAbsolutePath().hashCode()) + "_" + side + ".png");
+                Integer.toHexString(j.file.getAbsolutePath().hashCode()) + "_" + side + (art ? "a" : "") + ".png");
         if (cache.exists() && cache.lastModified() >= source) {
             Bitmap b = BitmapFactory.decodeFile(cache.getPath());
             if (b != null) return b;
@@ -183,11 +185,17 @@ final class Library {
         if (chosen.isFile()) img = readFile(chosen);
         if (img == null && nextToGame != null) img = readFile(nextToGame);
         if (img == null && !j.flash()) img = coverFromZip(j.file);
-        if (img == null && j.fpId != null) img = Flashpoint.logo(c, j.fpId);   // store logo, also before installing
-        if (img == null && photo.isFile()) img = readFile(photo);
-        if (img == null) return null;
-        Bitmap b = downscale(img, side);
-        if (b == null) return null;
+        boolean own = img != null;   // chosen, next to the game or inside it
+        Bitmap b = null;
+        if (!own && art) b = Art.cover(c, j.fpId, side);
+        if (b == null) {
+            if (img == null && j.fpId != null) img = Flashpoint.logo(c, j.fpId);   // store logo, also before installing
+            if (img == null && photo.isFile()) img = readFile(photo);
+            if (img == null) return null;
+            b = downscale(img, side);
+            if (b == null) return null;
+            if (art && !own) return b;   // art not downloaded yet: try again later
+        }
         try (FileOutputStream o = new FileOutputStream(cache)) {
             b.compress(Bitmap.CompressFormat.PNG, 100, o);
         } catch (Exception ignored) { }

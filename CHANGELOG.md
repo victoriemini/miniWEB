@@ -4,6 +4,11 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.20.0
+
+- Capas novas para os jogos do Flashpoint que têm arte no miniWEB-art: o logo do jogo sobre a imagem de fundo, como na tela de título. O app baixa as imagens uma vez e guarda no cache. Uma capa escolhida por você continua tendo prioridade. Primeiro jogo: Fight-O-Sphere.
+- A lista de jogos com arte vem do miniWEB-db (campo `art`), então o app só procura imagens para esses jogos.
+
 ## 0.19.0
 
 - Patches por categoria: as opções dos remasters agora mostram a categoria nas configurações do jogo (Tela, Controle, Trapaças e, no futuro, Tradução, Progresso, Correção, Gráficos, Áudio e Conquistas).
