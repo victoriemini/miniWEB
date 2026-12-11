@@ -216,17 +216,18 @@ public class GameActivity extends BaseActivity {
 
         details.addView(Ui.sectionView(this, getString(R.string.compatibility)));
         LinearLayout chips = new LinearLayout(this);
-        String type = game.flash() || "Flash".equals(info.engine) ? "Flash (Ruffle)"
+        boolean shockwave = entry != null ? "Shockwave".equals(entry.platform) : "Shockwave".equals(info.engine);
+        String type = shockwave ? "Shockwave (DirPlayer)" : game.flash() || "Flash".equals(info.engine) ? "Flash (Ruffle)"
                 : "HTML5" + (info.engine != null ? " · " + info.engine : "");
         chips.addView(chip(type));
         boolean cursor = cfg.cursor != null ? cfg.cursor : info.cfg.has("cursor") ? info.cfg.optBoolean("cursor")
-                : game.flash() || "Flash".equals(info.engine);
+                : game.flash() || "Flash".equals(info.engine) || shockwave;
         boolean gamepad = cfg.gamepad != null ? cfg.gamepad : info.cfg.optBoolean("gamepad", true);
         if (cursor) chips.addView(chip(getString(R.string.stick_cursor)));
         String profile = cfg.profile == null ? Controls.defaultProfile(this) : cfg.profile;
         if (profile != null && !profile.isEmpty()) chips.addView(chip(getString(R.string.keyboard_profile, profile)));
-        else if (info.cfg.has("teclado") || game.flash()) chips.addView(chip(getString(R.string.keyboard_from_gamepad)));
-        if (!game.flash() && gamepad) chips.addView(chip(getString(R.string.gamepad_api)));
+        else if (info.cfg.has("teclado") || game.flash() || shockwave) chips.addView(chip(getString(R.string.keyboard_from_gamepad)));
+        if (!game.flash() && !shockwave && gamepad) chips.addView(chip(getString(R.string.gamepad_api)));
         String or = cfg.orientation != null ? cfg.orientation : Controls.normalizeOrientation(Controls.optString(info.cfg, "orientation", "orientacao"));
         if (!or.isEmpty() && !or.equals(Controls.ORIENT_FREE) && !or.equals("free")) chips.addView(chip(getString(or.equals(Controls.ORIENT_PORTRAIT) || or.equals("portrait") ? R.string.portrait : R.string.landscape)));
         HorizontalScrollView scroller = new HorizontalScrollView(this);

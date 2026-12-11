@@ -40,7 +40,7 @@ final class Flashpoint {
 
     static final class Entry {
         final String id, title, url, sha256, developer, publisher, series, date, language, description, status, tags,
-                notes, alternateTitles, playMode, franchises, franchiseAliases;
+                notes, alternateTitles, playMode, franchises, franchiseAliases, platform;
         final long zip, size;
 
         Entry(JSONObject o) {
@@ -63,6 +63,7 @@ final class Flashpoint {
             playMode = o.optString("playMode");
             franchises = o.optString("franchises");
             franchiseAliases = o.optString("franchiseAliases");
+            platform = o.optString("platform", "Flash");   // Flash or Shockwave
         }
 
         String gameKey() { return KEY_PREFIX + id; }
@@ -100,6 +101,35 @@ final class Flashpoint {
     static Entry find(Context c, String id) {
         catalog(c);
         return id == null ? null : byId.get(id);
+    }
+
+    /**
+     * Catalog entry of a game zip whose content.json id is not a game id (newer data packs carry their own uniqueId):
+     * the entry whose start file (launch URL, without projector flags) is in the zip. Null if none.
+     */
+    static Entry findByContent(Context c, java.util.zip.ZipFile z) {
+        for (Entry e : catalog(c)) {
+            String u = launchUrl(e.url);
+            int k = u.indexOf("://");
+            if (k < 0) continue;
+            String rest = u.substring(k + 3);
+            int q = rest.indexOf('?');
+            if (q >= 0) rest = rest.substring(0, q);
+            if (rest.endsWith("/")) rest += "index.html";
+            if (z.getEntry("content/" + rest) != null) return e;
+        }
+        return null;
+    }
+
+    /** The URL of a launch command: Shockwave ones may be quoted and carry flags ("http://x/game.dcr" --flag 0). */
+    static String launchUrl(String launch) {
+        String l = launch == null ? "" : launch.trim();
+        if (l.startsWith("\"")) {
+            int k = l.indexOf('"', 1);
+            return k > 0 ? l.substring(1, k) : l.substring(1);
+        }
+        int sp = l.indexOf(' ');
+        return sp > 0 ? l.substring(0, sp) : l;
     }
 
     /** Catalog entry for a storage key ("flashpoint:<id>"), or null. */

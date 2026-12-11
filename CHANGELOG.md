@@ -4,6 +4,15 @@ Cada versão vira uma release no GitHub com o APK. Enquanto não houver a 1.0, t
 
 O texto de cada seção abaixo é o que aparece na release e na janela "atualização disponível" do app.
 
+## 0.15.25
+
+- Jogos Shockwave (Director, `.dcr`) agora rodam, no DirPlayer embutido (emulador do Shockwave Player em WebAssembly, licença GPL-3.0).
+- Aba Flashpoint: 195 jogos Shockwave do Cartoon Network entraram no catálogo, que passou de 679 para 874 jogos. A página do jogo mostra "Shockwave (DirPlayer)".
+- A tela do jogo Shockwave se ajusta sozinha, e toque, cursor, setas e pausa funcionam.
+- Um `.web` com um `.dcr` dentro (e sem `index.html`) também abre.
+- Jogos do Flashpoint com pacote novo (cujo id interno difere do id do jogo) agora acham a entrada certa do catálogo e abrem pelo arquivo certo.
+- Testado com Trick or Treat Beat!. Na seleção de fases desse jogo, toque no lado esquerdo do botão da fase (limitação conhecida do DirPlayer).
+
 ## 0.15.24
 
 - O gamepad na tela agora pode mudar conforme a tela do jogo: só os botões que servem naquela tela aparecem, com ícones no lugar das letras. Os outros somem com uma transição suave, e um botão que está sendo apertado só some depois que você solta.

@@ -4,7 +4,7 @@ Usage:
   python3 -I tools/build_flashpoint_catalog.py <flashpoint.sqlite> [--updates <dir>] [--skip <file>] [assets/flashpoint/catalog.json]
 
 The database comes from https://download.flashpointarchive.org/flashpoint.sqlite (~400 MB, download it once;
-it is not kept in the repository). Phase A keeps only the Cartoon Network Flash games that have a game zip
+it is not kept in the repository). It keeps the Cartoon Network Flash and Shockwave games that have a game zip
 (GameZIP), are not broken and are not marked extreme. Each entry carries what the app needs to show the game
 page, download the zip (gib-roms/Games/<id>-<dateAdded in ms>.zip), check it (sha256) and launch it
 (launchCommand: the original URL of the .swf, served from content/<host>/<path> inside the zip).
@@ -32,6 +32,8 @@ COLLECTIONS = {
 API_COLLECTIONS = {
     "cartoon-network": lambda g: "cartoon network" in ((g.get("publisher") or "") + " " + (g.get("developer") or "")).lower(),
 }
+# Flash runs in Ruffle, Shockwave (Director .dcr) in DirPlayer; entries without "platform" are Flash
+PLATFORMS = ("Flash", "Shockwave")
 TEXT_FIELDS = (("developer", "developer"), ("publisher", "publisher"), ("series", "series"), ("date", "release_date"),
                ("language", "language"), ("description", "original_description"), ("status", "status"),
                ("tags", "tags_str"), ("notes", "notes"), ("alternateTitles", "alternate_titles"), ("playMode", "play_mode"))
@@ -55,13 +57,13 @@ def apply_updates(games, folder, excluded):
             collection = next((c for c, test in API_COLLECTIONS.items() if test(g)), None)
             d = data.get(gid)
             launch = ((d or {}).get("launch_command") or "").strip()
-            keep = (collection and not g.get("Deleted") and g.get("library") == "arcade" and g.get("platform_name") == "Flash"
+            keep = (collection and not g.get("Deleted") and g.get("library") == "arcade" and g.get("platform_name") in PLATFORMS
                     and gid not in excluded and "Extreme" not in (g.get("tags_str") or "").split("; ")
                     and "Not Working" not in (g.get("status") or ""))
             old = games.get(gid)
             if keep and d is None and old is not None:
                 d_keep = old   # game edited, data pack unchanged: keep the zip fields
-            elif keep and d is not None and launch.startswith("http"):
+            elif keep and d is not None and launch.lstrip('"').startswith("http"):
                 d_keep = None
             else:
                 if old is not None:
@@ -69,8 +71,10 @@ def apply_updates(games, folder, excluded):
                     stats["removed"] += 1
                 continue
             e = {"id": gid, "title": g["title"].strip(), "collection": collection}
+            if g.get("platform_name") != "Flash":
+                e["platform"] = g["platform_name"]
             if d_keep is not None:
-                e.update({k: d_keep[k] for k in ("url", "zip", "size", "sha256")})
+                e.update({k: d_keep[k] for k in ("url", "zip", "size", "sha256", "platform") if k in d_keep})
             else:
                 e.update({"url": launch, "zip": epoch_ms(d["date_added"]), "size": d["size"], "sha256": d["sha_256"].lower()})
             for k, src in TEXT_FIELDS:
@@ -151,13 +155,16 @@ def main():
     for collection, where in COLLECTIONS.items():
         rows = con.execute(
             "SELECT g.id, g.title, g.developer, g.publisher, g.series, g.releaseDate, g.language, g.originalDescription,"
-            " g.status, g.tagsStr, g.notes, g.alternateTitles, g.playMode, d.launchCommand, d.dateAdded, d.size, d.sha256"
+            " g.status, g.tagsStr, g.notes, g.alternateTitles, g.playMode, d.launchCommand, d.dateAdded, d.size, d.sha256,"
+            " g.platformName"
             " FROM game g JOIN game_data d ON d.id = g.activeDataId"
-            " WHERE g.library = 'arcade' AND g.platformName = 'Flash' AND g.broken = 0 AND g.extreme = 0"
-            " AND d.launchCommand LIKE 'http%' AND " + where + " ORDER BY g.orderTitle, g.title").fetchall()
-        for (gid, title, dev, pub, series, date, lang, desc, status, tags, notes, alt, mode, launch, added, size, sha) in rows:
+            " WHERE g.library = 'arcade' AND g.platformName IN ('" + "','".join(PLATFORMS) + "') AND g.broken = 0 AND g.extreme = 0"
+            " AND (d.launchCommand LIKE 'http%' OR d.launchCommand LIKE '\"http%') AND " + where + " ORDER BY g.orderTitle, g.title").fetchall()
+        for (gid, title, dev, pub, series, date, lang, desc, status, tags, notes, alt, mode, launch, added, size, sha, plat) in rows:
             e = {"id": gid, "title": title.strip(), "collection": collection, "url": launch.strip(),
                  "zip": epoch_ms(added), "size": size, "sha256": sha.lower()}
+            if plat != "Flash":
+                e["platform"] = plat   # the app opens Shockwave (Director) movies in DirPlayer
             for k, v in (("developer", dev), ("publisher", pub), ("series", series), ("date", date),
                          ("language", lang), ("description", desc), ("status", status), ("tags", tags),
                          ("notes", notes), ("alternateTitles", alt), ("playMode", mode)):

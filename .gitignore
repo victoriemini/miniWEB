@@ -13,4 +13,5 @@ keystore.properties
 ._*
 /build-debug/
 assets/ruffle/
+assets/dirplayer/
 __pycache__/

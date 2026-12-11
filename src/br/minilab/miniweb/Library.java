@@ -290,6 +290,7 @@ final class Library {
                 else if (n.endsWith("rpg_core.js") || n.endsWith("rmmz_core.js")) engine = "RPG Maker";
                 else if (n.endsWith("phaser.min.js") || n.endsWith("phaser.js")) engine = "Phaser";
                 else if (n.endsWith(".swf")) engine = "Flash";
+                else if (PlayerActivity.isDirector(n)) engine = "Shockwave";
             }
             r.engine = engine;
         } catch (Exception ignored) { }
